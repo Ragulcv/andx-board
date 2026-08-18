@@ -53,3 +53,6 @@ next-env.d.ts
 /.windsurf
 /.claude/skills
 skills-lock.json
+
+# Local credential notes, never committed
+CREDENTIALS.local.md
