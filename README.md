@@ -1,36 +1,81 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AndX Board
 
-## Getting Started
+Development, QA and operations for the AndX Global product suite. A standalone
+board in the Jira/ClickUp category with the bloat deliberately left out.
 
-First, run the development server:
+See `BUILD-SPEC.md` for the design contract and what is intentionally not built.
+
+## Running it locally
 
 ```bash
+npm install
+
+# Start the local Postgres (keep this running in its own terminal).
+npx prisma dev --name andx-board
+
+# In another terminal:
+npx prisma migrate dev     # apply migrations
+npm run seed               # load the AndX org, people, projects and sample work
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Then open http://localhost:3000 and sign in as `simba4web3@gmail.com` with the
+password from `SEED_ADMIN_PASSWORD` (default `changeme123`).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+`npm run seed` is idempotent — running it twice produces the same database.
+`npm run seed -- --reset` wipes the seeded org first.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+> If Prisma reports `ECONNREFUSED`, use `127.0.0.1` instead of `localhost` in
+> `DATABASE_URL`. The dev Postgres binds IPv4 only, and Node may resolve
+> `localhost` to IPv6.
 
-## Learn More
+## Environment
 
-To learn more about Next.js, take a look at the following resources:
+Everything below is optional in development. With no keys set the app still
+runs: ticket parsing falls back to heuristics, the mic reports transcription as
+unavailable, and emails are logged to the console instead of sent.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Variable | What it does |
+|---|---|
+| `DATABASE_URL` | Postgres connection. Point at Neon for production. |
+| `AUTH_SECRET` | NextAuth signing key. **Regenerate before deploying**: `openssl rand -base64 32` |
+| `NEXT_PUBLIC_APP_URL` | Absolute base URL, used in email links. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery. Unset means console logging. |
+| `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM for ticket parsing, meeting-note extraction and CLAUDE.md analysis. |
+| `GROQ_API_KEY` | Whisper transcription for voice capture. |
+| `CRON_SECRET` | Protects scheduled jobs. |
+| `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | Bootstrap credentials for the seed. |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Before deploying
 
-## Deploy on Vercel
+1. Regenerate `AUTH_SECRET` and change every seeded password.
+2. Point `DATABASE_URL` at Neon and run `npx prisma migrate deploy`.
+3. Set `NEXT_PUBLIC_APP_URL` to the real origin so invite links resolve.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## How it is put together
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Projects are a tree.** `Project.parentId` plus a materialized `path`, so
+  `AndX Global > DeFi Sensei > Tap Trading` is native data rather than a report.
+- **Permissions are two-tier.** An org role (`OWNER`/`ADMIN`/`MEMBER`) decides
+  whether you see the whole tree; a project role (`LEAD`/`DEVELOPER`/`QA`/`VIEWER`)
+  decides what you can do inside a project. All of it lives in `src/lib/access.ts`,
+  and every mutation resolves a client-supplied id back to its project before
+  checking access.
+- **Severity is not priority.** Severity is how badly something breaks and drives
+  the build-quality score; priority is how soon it gets fixed.
+- **Test cases are their own entity**, because they are run repeatedly across
+  builds while a ticket is done once.
+- **One capture pipeline, many sources.** `IngestMessage.source` is `WEB`,
+  `WHATSAPP` or `MOM`; adding a source is an adapter, not a feature.
+- **Pull requests ship as a URL and upgrade in place** — the live GitHub fields
+  stay null until a GitHub App backfills them by webhook. No migration needed.
+
+## Layout
+
+```
+src/lib/          access control, queries, server actions, AI, mail
+src/components/   ui/ (primitives) board/ capture/ shell/ onboarding/ auth/
+src/app/(app)/    everything behind auth (gets the sidebar)
+src/app/          auth screens and /onboarding (no sidebar)
+prisma/           schema, migrations, seed
+```

@@ -1,0 +1,590 @@
+// AndX Board — schema
+//
+// Two ideas carry this model:
+//   1. Projects form a TREE (self-referential `parentId` + materialized `path`), so
+//      "AndX Global > DeFi Sensei > Tap Trading" is native data, not a special report.
+//   2. Permissions are TWO-TIER: an org role decides if you see the whole tree,
+//      a project role decides what you can do inside a project you belong to.
+//
+// Every query and mutation must be scoped through Membership/ProjectMember.
+// Never trust an ID from the client without checking access to its project.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma 7: the connection URL lives in prisma.config.ts, and the runtime
+// client gets a driver adapter (see src/lib/db.ts).
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------------------
+// Tenancy
+// ---------------------------------------------------------------------------
+
+/// Org role decides tree-wide visibility. OWNER/ADMIN see every project in the
+/// org (Ragul, Prashant, Pranav). MEMBER sees only projects they are added to.
+enum OrgRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+/// Project role decides what you can do inside one project.
+enum ProjectRole {
+  LEAD
+  DEVELOPER
+  QA
+  VIEWER
+}
+
+model Org {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  /// How often developers must submit their CLAUDE.md context file, in days.
+  contextCadenceDays Int @default(3)
+  createdAt DateTime @default(now())
+
+  memberships  Membership[]
+  projects     Project[]
+  invites      Invite[]
+  activities   Activity[]
+  ingestMessages IngestMessage[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String?
+  username     String?   @unique
+  passwordHash String?
+  avatarUrl    String?
+  /// Set when the interactive onboarding tour is finished.
+  onboardedAt  DateTime?
+  /// WhatsApp number in E.164, used to match inbound messages to a user.
+  phone        String?   @unique
+  /// Bumped every time the password changes. Sessions are JWTs, so there is no
+  /// server-side session row to delete — the token carries the version it was
+  /// minted with and is refused once this moves past it. Without it a stolen or
+  /// shared session outlives the password change made to revoke it.
+  tokenVersion Int       @default(0)
+  createdAt    DateTime  @default(now())
+
+  memberships       Membership[]
+  projectMembers    ProjectMember[]
+  assignedTickets   Ticket[]         @relation("TicketAssignee")
+  reportedTickets   Ticket[]         @relation("TicketReporter")
+  comments          Comment[]
+  activities        Activity[]
+  notifications     Notification[]
+  ingestMessages    IngestMessage[]
+  contextSubmissions ContextSubmission[]
+  testResults       TestResult[]
+  createdTestCases  TestCase[]
+  createdTestRuns   TestRun[]
+  invitesSent       Invite[]         @relation("InviteSender")
+  onboarding        OnboardingProgress?
+  resetTokens       PasswordResetToken[]
+}
+
+model Membership {
+  id     String  @id @default(cuid())
+  userId String
+  orgId  String
+  role   OrgRole @default(MEMBER)
+  joinedAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, orgId])
+  @@index([orgId])
+}
+
+model ProjectMember {
+  id        String      @id @default(cuid())
+  userId    String
+  projectId String
+  role      ProjectRole @default(DEVELOPER)
+  addedAt   DateTime    @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, projectId])
+  @@index([projectId])
+}
+
+model Invite {
+  id        String   @id @default(cuid())
+  orgId     String
+  email     String
+  orgRole   OrgRole  @default(MEMBER)
+  /// Projects + roles to grant on acceptance: [{ projectId, role }]
+  grants    Json     @default("[]")
+  token     String   @unique
+  expiresAt DateTime
+  acceptedAt DateTime?
+  invitedById String?
+  createdAt DateTime @default(now())
+
+  org       Org   @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("InviteSender", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@index([orgId, email])
+}
+
+model PasswordResetToken {
+  /// SHA-256 hex digest of the token that was emailed, never the token itself.
+  /// The raw value exists only in the user's inbox, so read access to this table
+  /// no longer hands over every outstanding reset link. Column type is unchanged
+  /// (a string primary key); only what it holds changed.
+  token   String   @id
+  userId  String
+  expires DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------------------------------------------------------------------------
+// Work
+// ---------------------------------------------------------------------------
+
+model Project {
+  id       String  @id @default(cuid())
+  orgId    String
+  parentId String?
+  name     String
+  /// Short uppercase code used to build ticket keys, e.g. "AXP" -> AXP-42.
+  key      String
+  color    String  @default("#B7FF00")
+  description String?
+  /// Materialized ancestor path ("/rootId/childId/") so subtree queries are one
+  /// indexed LIKE instead of a recursive walk. Maintained on create/move.
+  path     String  @default("/")
+  depth    Int     @default(0)
+  archived Boolean @default(false)
+  prdUrl   String?
+  /// Next ticket number for this project, used to mint keys atomically.
+  ticketSeq Int    @default(0)
+  createdAt DateTime @default(now())
+
+  org      Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  parent   Project?  @relation("ProjectTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children Project[] @relation("ProjectTree")
+
+  members  ProjectMember[]
+  columns  Column[]
+  tickets  Ticket[]
+  labels   Label[]
+  sprints  Sprint[]
+  testCases TestCase[]
+  testRuns TestRun[]
+  contextSubmissions ContextSubmission[]
+  activities Activity[]
+
+  @@unique([orgId, key])
+  @@index([orgId, path])
+  @@index([parentId])
+}
+
+/// Buckets a column falls into, so metrics and the agent can reason about
+/// progress without caring what a team named its columns.
+enum ColumnCategory {
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  IN_REVIEW
+  DONE
+}
+
+model Column {
+  id        String         @id @default(cuid())
+  projectId String
+  name      String
+  category  ColumnCategory @default(TODO)
+  order     Int
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tickets Ticket[]
+
+  @@index([projectId, order])
+}
+
+enum TicketType {
+  TASK
+  BUG
+  CHORE
+}
+
+/// How badly it breaks. Drives the build-quality score.
+enum Severity {
+  BLOCKER
+  CRITICAL
+  MAJOR
+  MINOR
+  TRIVIAL
+}
+
+/// How soon we will fix it. Deliberately separate from Severity.
+enum Priority {
+  URGENT
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum TicketSize {
+  S
+  M
+  L
+  XL
+}
+
+model Ticket {
+  id          String      @id @default(cuid())
+  /// Human key, e.g. "AXP-42". Unique per org.
+  key         String
+  projectId   String
+  columnId    String
+  type        TicketType  @default(TASK)
+  title       String
+  description String?
+  severity    Severity?
+  priority    Priority    @default(MEDIUM)
+  size        TicketSize?
+  order       Int         @default(0)
+  dueDate     DateTime?
+  assigneeId  String?
+  reporterId  String?
+  sprintId    String?
+  /// One level of nesting only. No deep subtask trees by design.
+  parentId    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  closedAt    DateTime?
+  /// Last time a human did anything to this ticket; the staleness agent reads this.
+  lastActivityAt DateTime @default(now())
+
+  project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  column   Column   @relation(fields: [columnId], references: [id], onDelete: Restrict)
+  assignee User?    @relation("TicketAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  reporter User?    @relation("TicketReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  sprint   Sprint?  @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  parent   Ticket?  @relation("TicketSubtasks", fields: [parentId], references: [id], onDelete: SetNull)
+  subtasks Ticket[] @relation("TicketSubtasks")
+
+  labels       Label[]       @relation("TicketLabels")
+  comments     Comment[]
+  pullRequests PullRequest[]
+  activities   Activity[]
+  /// Test results that filed this ticket as a bug.
+  testResults  TestResult[]
+  ingestMessages IngestMessage[]
+
+  @@unique([projectId, key])
+  @@index([projectId, columnId, order])
+  @@index([assigneeId])
+  @@index([sprintId])
+  @@index([lastActivityAt])
+}
+
+model Label {
+  id        String @id @default(cuid())
+  projectId String
+  name      String
+  color     String @default("#888888")
+
+  project Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tickets Ticket[] @relation("TicketLabels")
+
+  @@unique([projectId, name])
+}
+
+model Comment {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String?
+  body      String
+  createdAt DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  author User?  @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([ticketId])
+}
+
+enum SprintStatus {
+  PLANNED
+  ACTIVE
+  COMPLETED
+}
+
+model Sprint {
+  id        String       @id @default(cuid())
+  projectId String
+  name      String
+  goal      String?
+  status    SprintStatus @default(PLANNED)
+  startDate DateTime
+  endDate   DateTime
+  /// Written at completion: what shipped, what slipped, agent-assisted summary.
+  review    String?
+  createdAt DateTime     @default(now())
+
+  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tickets  Ticket[]
+  testRuns TestRun[]
+  contextSubmissions ContextSubmission[]
+
+  @@index([projectId, status])
+}
+
+// ---------------------------------------------------------------------------
+// QA — test cases are their own entity because they are RUN repeatedly,
+// while a ticket is DONE once.
+// ---------------------------------------------------------------------------
+
+model TestCase {
+  id             String   @id @default(cuid())
+  projectId      String
+  title          String
+  preconditions  String?
+  /// Ordered steps: [{ action, expected }]
+  steps          Json     @default("[]")
+  expectedResult String?
+  /// How bad it is when this case fails. Feeds the build-quality score.
+  severity       Severity @default(MAJOR)
+  archived       Boolean  @default(false)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  results   TestResult[]
+
+  @@index([projectId])
+}
+
+enum TestRunStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+model TestRun {
+  id          String        @id @default(cuid())
+  projectId   String
+  sprintId    String?
+  name        String
+  /// Build or release identifier this run was executed against.
+  buildLabel  String?
+  status      TestRunStatus @default(IN_PROGRESS)
+  startedAt   DateTime      @default(now())
+  completedAt DateTime?
+  createdById String?
+
+  project   Project      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  sprint    Sprint?      @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  createdBy User?        @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  results   TestResult[]
+
+  @@index([projectId, status])
+}
+
+enum TestStatus {
+  PASS
+  FAIL
+  BLOCKED
+  SKIPPED
+  UNTESTED
+}
+
+model TestResult {
+  id           String     @id @default(cuid())
+  testRunId    String
+  testCaseId   String
+  status       TestStatus @default(UNTESTED)
+  notes        String?
+  /// The bug ticket this failure produced, if one was filed.
+  bugTicketId  String?
+  executedById String?
+  executedAt   DateTime?
+
+  testRun   TestRun  @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCase  TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  bugTicket Ticket?  @relation(fields: [bugTicketId], references: [id], onDelete: SetNull)
+  executedBy User?   @relation(fields: [executedById], references: [id], onDelete: SetNull)
+
+  @@unique([testRunId, testCaseId])
+  @@index([testCaseId])
+}
+
+// ---------------------------------------------------------------------------
+// Capture — one pipeline, many sources. Adding a source is an adapter,
+// not a feature.
+// ---------------------------------------------------------------------------
+
+enum IngestSource {
+  WEB
+  WHATSAPP
+  MOM
+}
+
+enum IngestStatus {
+  PENDING
+  PARSED
+  CONFIRMED
+  REJECTED
+  FAILED
+}
+
+model IngestMessage {
+  id         String       @id @default(cuid())
+  orgId      String
+  authorId   String?
+  source     IngestSource @default(WEB)
+  status     IngestStatus @default(PENDING)
+  /// Raw typed text, or the transcript of an audio note.
+  rawText    String?
+  audioUrl   String?
+  transcript String?
+  /// Structured draft the LLM extracted, shown to the user for confirmation.
+  parsed     Json?
+  error      String?
+  /// Set once confirmed and a ticket exists.
+  ticketId   String?
+  createdAt  DateTime     @default(now())
+
+  org    Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  author User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, status])
+  @@index([authorId])
+}
+
+// ---------------------------------------------------------------------------
+// Discipline — CLAUDE.md submissions and PR links
+// ---------------------------------------------------------------------------
+
+model ContextSubmission {
+  id         String   @id @default(cuid())
+  projectId  String
+  userId     String
+  sprintId   String?
+  /// Raw CLAUDE.md contents at submission time.
+  content    String
+  /// Previous submission by the same user on the same project, for diffing.
+  previousId String?  @unique
+  /// AI output: { summary, changeSummary, driftFlags[], healthScore, risks[] }
+  analysis   Json?
+  submittedAt DateTime @default(now())
+
+  project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  user     User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sprint   Sprint?            @relation(fields: [sprintId], references: [id], onDelete: SetNull)
+  previous ContextSubmission? @relation("ContextChain", fields: [previousId], references: [id], onDelete: SetNull)
+  next     ContextSubmission? @relation("ContextChain")
+
+  @@index([projectId, userId, submittedAt])
+}
+
+enum PrState {
+  OPEN
+  MERGED
+  CLOSED
+  DRAFT
+  UNKNOWN
+}
+
+/// Ships as a plain URL and upgrades in place: once the GitHub App is installed,
+/// webhooks populate the live fields with no migration and no UI rework.
+model PullRequest {
+  id           String   @id @default(cuid())
+  ticketId     String
+  url          String
+  provider     String   @default("github")
+  /// Live fields, null until a GitHub App install backfills them.
+  number       Int?
+  title        String?
+  state        PrState  @default(UNKNOWN)
+  checksPassing Boolean?
+  additions    Int?
+  deletions    Int?
+  mergedAt     DateTime?
+  lastSyncedAt DateTime?
+  createdAt    DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  @@unique([ticketId, url])
+  @@index([ticketId])
+}
+
+// ---------------------------------------------------------------------------
+// System
+// ---------------------------------------------------------------------------
+
+model Activity {
+  id        String   @id @default(cuid())
+  orgId     String
+  projectId String?
+  ticketId  String?
+  actorId   String?
+  /// e.g. "ticket.created", "ticket.moved", "test.failed", "context.submitted"
+  verb      String
+  meta      Json     @default("{}")
+  createdAt DateTime @default(now())
+
+  org     Org      @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  project Project? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  ticket  Ticket?  @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor   User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([orgId, createdAt])
+  @@index([projectId, createdAt])
+  @@index([ticketId])
+}
+
+enum NotificationChannel {
+  IN_APP
+  EMAIL
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  /// e.g. "ticket.assigned", "nudge.stale", "context.due", "digest.daily"
+  type      String
+  title     String
+  body      String?
+  linkUrl   String?
+  meta      Json     @default("{}")
+  readAt    DateTime?
+  emailedAt DateTime?
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+}
+
+model OnboardingProgress {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  /// Which role track they were given: "dev" | "qa" | "admin"
+  track          String
+  /// Step ids already completed.
+  completedSteps Json     @default("[]")
+  /// Answers to the few questions the tour asks.
+  answers        Json     @default("{}")
+  completedAt    DateTime?
+  startedAt      DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}

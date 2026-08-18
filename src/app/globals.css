@@ -1,26 +1,199 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens.
+ *
+ * The brief was "minimal and super easy to use so it becomes a habit", so this
+ * leans calm and low-contrast-noise: one accent, generous whitespace, small
+ * type scale, no decorative colour. Semantic colours (severity, status) are the
+ * only places hue is allowed to carry meaning, so they stay legible.
+ *
+ * Light is the base; dark overrides only the tokens. Never define a colour
+ * solely inside the dark block.
+ */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --bg: #fbfbfd;
+  --surface: #ffffff;
+  --surface-2: #f4f4f7;
+  --surface-3: #ebebf0;
+  --border: #e2e2e8;
+  --border-strong: #cfcfd8;
+
+  --text: #17171c;
+  --text-2: #5c5c68;
+  --text-3: #8b8b98;
+
+  --accent: #5b5bd6;
+  --accent-hover: #4a4ac4;
+  --accent-fg: #ffffff;
+  --accent-soft: #eeeeff;
+
+  --success: #12805c;
+  --success-soft: #e3f5ee;
+  --warning: #a35a00;
+  --warning-soft: #fdf0e0;
+  --danger: #cc2e3d;
+  --danger-soft: #fdeaec;
+  --info: #0a6d9e;
+  --info-soft: #e4f2f9;
+
+  /* Avatar identity tones — muted on purpose, so a wall of avatars stays calm. */
+  --id-1: #6366f1;
+  --id-2: #0891b2;
+  --id-3: #7c3aed;
+  --id-4: #c2410c;
+  --id-5: #0f766e;
+  --id-6: #be185d;
+  --id-fg: #ffffff;
+
+  --radius: 0.5rem;
+  --radius-lg: 0.75rem;
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.12);
+}
+
+.dark {
+  --bg: #0c0c0f;
+  --surface: #141419;
+  --surface-2: #1c1c22;
+  --surface-3: #26262e;
+  --border: #26262e;
+  --border-strong: #383842;
+
+  --text: #f2f2f5;
+  --text-2: #a1a1af;
+  --text-3: #6e6e7c;
+
+  --accent: #7b7bf0;
+  --accent-hover: #8f8ff5;
+  --accent-fg: #0c0c0f;
+  --accent-soft: #1e1e3a;
+
+  --success: #3dd9a0;
+  --success-soft: #0e2b23;
+  --warning: #f0a94c;
+  --warning-soft: #2e2113;
+  --danger: #ff6b7a;
+  --danger-soft: #2e1519;
+  --info: #4db8e8;
+  --info-soft: #0f2530;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow: 0 4px 12px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 12px 32px rgb(0 0 0 / 0.6);
+
+  /* Lifted in dark so initials stay legible against a dark surface. */
+  --id-1: #818cf8;
+  --id-2: #22d3ee;
+  --id-3: #a78bfa;
+  --id-4: #fb923c;
+  --id-5: #2dd4bf;
+  --id-6: #f472b6;
+  --id-fg: #0c0c0f;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+
+  /* Identity tones for avatars. Deliberately separate from the semantic
+     palette so a person's colour can never be mistaken for a status. */
+  --color-id-1: var(--id-1);
+  --color-id-2: var(--id-2);
+  --color-id-3: var(--id-3);
+  --color-id-4: var(--id-4);
+  --color-id-5: var(--id-5);
+  --color-id-6: var(--id-6);
+  --color-id-fg: var(--id-fg);
+
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow);
+  --shadow-lg: var(--shadow-lg);
+
+  --radius-DEFAULT: var(--radius);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+* {
+  border-color: var(--border);
+}
+
+html {
+  color-scheme: light;
+}
+html.dark {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Focus ring: visible for keyboard users, quiet for mouse users. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+/* Scrollbars — thin and unobtrusive; the board is full of scroll areas. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
