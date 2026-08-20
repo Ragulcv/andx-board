@@ -52,6 +52,7 @@ test.describe("the shell", () => {
       "Overview",
       "Delivery pulse",
       "Projects",
+      "Organisation",
       "My work",
       "Capture",
       "QA",
@@ -74,6 +75,7 @@ test.describe("the shell", () => {
 
     const routes = [
       { label: "Delivery pulse", path: "/pulse" },
+      { label: "Organisation", path: "/organization" },
       { label: "My work", path: "/my" },
       { label: "Capture", path: "/capture" },
       { label: "QA", path: "/qa" },

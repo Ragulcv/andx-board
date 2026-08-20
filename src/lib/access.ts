@@ -41,6 +41,7 @@ export type Viewer = {
   email: string;
   name: string | null;
   orgId: string;
+  orgName: string;
   orgRole: OrgRole;
   onboardedAt: Date | null;
 };
@@ -61,7 +62,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
   const membership = await db.membership.findFirst({
     where: { userId },
-    include: { user: true },
+    include: { user: true, org: { select: { name: true } } },
     orderBy: { joinedAt: "asc" },
   });
   if (!membership) return null;
@@ -71,6 +72,7 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
     email: membership.user.email,
     name: membership.user.name,
     orgId: membership.orgId,
+    orgName: membership.org.name,
     orgRole: membership.role,
     onboardedAt: membership.user.onboardedAt,
   };

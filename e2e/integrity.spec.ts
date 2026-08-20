@@ -4,8 +4,12 @@ import { db } from "../src/lib/db";
 import { isPastDueDate } from "../src/lib/dates";
 import { actionIds, callAction, signIn } from "./helpers";
 
-const PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "changeme123";
-const OWNER = process.env.SEED_ADMIN_EMAIL ?? "simba4web3@gmail.com";
+const PASSWORD =
+  process.env.E2E_PASSWORD ?? process.env.SEED_ADMIN_PASSWORD ?? "changeme123";
+const OWNER =
+  process.env.E2E_OWNER_EMAIL ??
+  process.env.SEED_ADMIN_EMAIL ??
+  "simba4web3@gmail.com";
 const TAG = `integrity-${Date.now()}`;
 
 let owner: APIRequestContext;

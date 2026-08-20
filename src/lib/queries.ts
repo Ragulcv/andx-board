@@ -11,7 +11,13 @@ import {
 } from "@/lib/access";
 import { buildTree } from "@/lib/projects";
 import { isPastDueDate, startOfLocalDay } from "@/lib/dates";
-import { ColumnCategory, ProjectRole, Severity, TestStatus } from "@/generated/prisma";
+import {
+  ColumnCategory,
+  ProjectRole,
+  Severity,
+  TestRunStatus,
+  TestStatus,
+} from "@/generated/prisma";
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
 export const STALE_AFTER_DAYS = 7;
@@ -21,37 +27,41 @@ export const DUE_SOON_DAYS = 3;
 export async function getProjectTree(viewer: Viewer) {
   const where = await projectScope(viewer);
 
-  const projects = await db.project.findMany({
-    where: { ...where, archived: false },
-    orderBy: [{ depth: "asc" }, { name: "asc" }],
-    select: {
-      id: true,
-      name: true,
-      key: true,
-      color: true,
-      parentId: true,
-      depth: true,
-      path: true,
-      archived: true,
-      _count: { select: { tickets: true } },
-    },
-  });
-
-  const ids = projects.map((p) => p.id);
-
-  // Open vs done counts in one grouped query rather than N per project.
-  const grouped = await db.ticket.groupBy({
-    by: ["projectId"],
-    where: { projectId: { in: ids }, closedAt: null },
-    _count: { _all: true },
-  });
+  const projectWhere = { ...where, archived: false };
+  const [projects, grouped, overdue] = await Promise.all([
+    db.project.findMany({
+      where: projectWhere,
+      orderBy: [{ depth: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        key: true,
+        color: true,
+        parentId: true,
+        depth: true,
+        path: true,
+        archived: true,
+        _count: { select: { tickets: true } },
+      },
+    }),
+    // Scope through Project so these aggregates no longer have to wait for the
+    // project list to return just to receive its ids.
+    db.ticket.groupBy({
+      by: ["projectId"],
+      where: { project: projectWhere, closedAt: null },
+      _count: { _all: true },
+    }),
+    db.ticket.groupBy({
+      by: ["projectId"],
+      where: {
+        project: projectWhere,
+        closedAt: null,
+        dueDate: { lt: startOfLocalDay() },
+      },
+      _count: { _all: true },
+    }),
+  ]);
   const openByProject = new Map(grouped.map((g) => [g.projectId, g._count._all]));
-
-  const overdue = await db.ticket.groupBy({
-    by: ["projectId"],
-    where: { projectId: { in: ids }, closedAt: null, dueDate: { lt: startOfLocalDay() } },
-    _count: { _all: true },
-  });
   const overdueByProject = new Map(overdue.map((g) => [g.projectId, g._count._all]));
 
   const rows = projects.map((p) => ({
@@ -99,6 +109,81 @@ export async function getVisibleProjects(viewer: Viewer) {
     orderBy: [{ depth: "asc" }, { name: "asc" }],
     select: { id: true, name: true, key: true, color: true, depth: true, parentId: true },
   });
+}
+
+/**
+ * The organisation operating map: leadership plus the project hierarchy and
+ * the people assigned at each node. Members see leadership and teammates from
+ * projects they can already access; admins see the whole organisation.
+ */
+export async function getOrganizationMap(viewer: Viewer) {
+  const where = await projectScope(viewer);
+  const projects = await db.project.findMany({
+    where: { ...where, archived: false },
+    orderBy: [{ depth: "asc" }, { name: "asc" }],
+    take: 500,
+    select: {
+      id: true,
+      name: true,
+      key: true,
+      color: true,
+      description: true,
+      parentId: true,
+      depth: true,
+      members: {
+        orderBy: [{ role: "asc" }, { addedAt: "asc" }],
+        select: {
+          id: true,
+          role: true,
+          user: {
+            select: { id: true, name: true, email: true, avatarUrl: true },
+          },
+        },
+      },
+    },
+  });
+
+  const teammateIds = [
+    ...new Set(projects.flatMap((project) => project.members.map((member) => member.user.id))),
+  ];
+  const memberships = await db.membership.findMany({
+    where: {
+      orgId: viewer.orgId,
+      ...(isOrgAdmin(viewer.orgRole)
+        ? {}
+        : {
+            OR: [
+              { role: { in: ["OWNER" as const, "ADMIN" as const] } },
+              { userId: { in: teammateIds } },
+            ],
+          }),
+    },
+    orderBy: [{ role: "asc" }, { joinedAt: "asc" }],
+    take: 500,
+    select: {
+      id: true,
+      role: true,
+      user: { select: { id: true, name: true, email: true, avatarUrl: true } },
+    },
+  });
+
+  const assignedIds = new Set(teammateIds);
+  const leadership = memberships.filter(
+    (membership) => membership.role === "OWNER" || membership.role === "ADMIN",
+  );
+  const unassigned = memberships.filter(
+    (membership) => !assignedIds.has(membership.user.id) && membership.role === "MEMBER",
+  );
+
+  return {
+    orgName: viewer.orgName,
+    projects: buildTree(projects),
+    leadership,
+    unassigned,
+    peopleInView: memberships.length,
+    projectCount: projects.length,
+    assignmentCount: projects.reduce((sum, project) => sum + project.members.length, 0),
+  };
 }
 
 export type BoardTicket = Awaited<ReturnType<typeof getBoard>>["tickets"][number];
@@ -469,25 +554,24 @@ const SEVERITY_WEIGHT: Record<Severity, number> = {
   TRIVIAL: 1,
 };
 
-export async function getBuildQuality(projectId: string, viewer: Viewer) {
-  await requireProjectAccess(projectId, viewer);
+type QualityRun = {
+  id: string;
+  name: string;
+  buildLabel: string | null;
+  status: TestRunStatus;
+  completedAt: Date | null;
+  results: { status: TestStatus; testCase: { severity: Severity } }[];
+};
 
-  const latestRun = await db.testRun.findFirst({
-    where: { projectId, status: "COMPLETED" },
-    orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
-    select: {
-      id: true,
-      name: true,
-      buildLabel: true,
-      status: true,
-      startedAt: true,
-      completedAt: true,
-      results: {
-        select: { status: true, testCase: { select: { severity: true } } },
-      },
-    },
-  });
+type BugSeverityCount = {
+  severity: Severity | null;
+  _count: { _all: number };
+};
 
+function buildQualityResult(
+  latestRun: QualityRun | null,
+  bugsBySeverity: BugSeverityCount[],
+) {
   let testScore: number | null = null;
   const tally = { pass: 0, fail: 0, blocked: 0, skipped: 0, untested: 0 };
 
@@ -520,15 +604,6 @@ export async function getBuildQuality(projectId: string, viewer: Viewer) {
     }
     testScore = possible > 0 ? Math.round((earned / possible) * 100) : null;
   }
-
-  // Counted per severity rather than listed: the score only needs how many of
-  // each, and a project with thousands of open bugs must not pull every row into
-  // memory to be told its score is zero.
-  const bugsBySeverity = await db.ticket.groupBy({
-    by: ["severity"],
-    where: { projectId, type: "BUG", closedAt: null },
-    _count: { _all: true },
-  });
 
   // Each weighted bug point costs 2 score points, floored at zero. A single open
   // blocker (weight 16) therefore costs 32 — deliberately punishing.
@@ -565,6 +640,95 @@ export async function getBuildQuality(projectId: string, viewer: Viewer) {
         }
       : null,
   };
+}
+
+const qualityRunSelect = {
+  id: true,
+  name: true,
+  buildLabel: true,
+  status: true,
+  startedAt: true,
+  completedAt: true,
+  results: {
+    select: { status: true, testCase: { select: { severity: true } } },
+  },
+} as const;
+
+export async function getBuildQuality(projectId: string, viewer: Viewer) {
+  await requireProjectAccess(projectId, viewer);
+
+  // These reads are independent. Keeping them concurrent matters when the
+  // database has to wake from idle or a request lands outside its home region.
+  const [latestRun, bugsBySeverity] = await Promise.all([
+    db.testRun.findFirst({
+      where: { projectId, status: "COMPLETED" },
+      orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
+      select: qualityRunSelect,
+    }),
+    db.ticket.groupBy({
+      by: ["severity"],
+      where: { projectId, type: "BUG", closedAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  return buildQualityResult(latestRun, bugsBySeverity);
+}
+
+/**
+ * QA index data in four bounded queries regardless of project count. The old
+ * implementation called getBuildQuality once per project, multiplying access,
+ * run and bug queries as the organisation grew.
+ */
+export async function getBuildQualityOverview(viewer: Viewer) {
+  const projects = await getVisibleProjects(viewer);
+  const projectIds = projects.map((project) => project.id);
+  if (projectIds.length === 0) return [];
+
+  const [caseCounts, latestRuns, bugCounts] = await Promise.all([
+    db.testCase.groupBy({
+      by: ["projectId"],
+      where: { projectId: { in: projectIds }, archived: false },
+      _count: { _all: true },
+    }),
+    db.testRun.findMany({
+      where: { projectId: { in: projectIds }, status: "COMPLETED" },
+      orderBy: [
+        { projectId: "asc" },
+        { completedAt: "desc" },
+        { startedAt: "desc" },
+      ],
+      distinct: ["projectId"],
+      select: { projectId: true, ...qualityRunSelect },
+    }),
+    db.ticket.groupBy({
+      by: ["projectId", "severity"],
+      where: { projectId: { in: projectIds }, type: "BUG", closedAt: null },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const casesByProject = new Map(
+    caseCounts.map((row) => [row.projectId, row._count._all]),
+  );
+  const runByProject = new Map(
+    latestRuns.map(({ projectId, ...run }) => [projectId, run]),
+  );
+  const bugsByProject = new Map<string, BugSeverityCount[]>();
+  for (const row of bugCounts) {
+    const rows = bugsByProject.get(row.projectId) ?? [];
+    rows.push({ severity: row.severity, _count: row._count });
+    bugsByProject.set(row.projectId, rows);
+  }
+
+  return projects.map((project) => ({
+    project,
+    caseCount: casesByProject.get(project.id) ?? 0,
+    quality: buildQualityResult(
+      runByProject.get(project.id) ?? null,
+      bugsByProject.get(project.id) ?? [],
+    ),
+  }));
 }
 
 /** Counts for the header stat row on a project. */

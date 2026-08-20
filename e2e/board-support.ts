@@ -6,7 +6,10 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
-export const OWNER = { email: "simba4web3@gmail.com", password: "changeme123" };
+export const OWNER = {
+  email: process.env.E2E_OWNER_EMAIL ?? "simba4web3@gmail.com",
+  password: process.env.E2E_PASSWORD ?? "changeme123",
+};
 
 /** Ragul is LEAD on AndX Pay, so the board renders in its writable form. */
 export const PROJECT = { name: "AndX Pay", key: "AXP" };

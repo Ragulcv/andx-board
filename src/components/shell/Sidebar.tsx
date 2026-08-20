@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ProjectTree, type TreeNode } from "./ProjectTree";
+import { LinkPendingDot } from "./LinkPendingDot";
 import { ThemeToggle } from "./ThemeToggle";
 import { UserMenu } from "./UserMenu";
 
@@ -19,6 +20,7 @@ const NAV = [
   { href: "/", label: "Overview", icon: GridIcon },
   { href: "/pulse", label: "Delivery pulse", icon: PulseIcon },
   { href: "/projects", label: "Projects", icon: FolderIcon },
+  { href: "/organization", label: "Organisation", icon: OrganizationIcon },
   { href: "/my", label: "My work", icon: InboxIcon },
   { href: "/capture", label: "Capture", icon: MicIcon },
   { href: "/qa", label: "QA", icon: CheckIcon },
@@ -114,6 +116,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
                       {unreadCount}
                     </span>
                   ) : null}
+                  <LinkPendingDot />
                 </Link>
               </li>
             );
@@ -231,6 +234,17 @@ function InboxIcon() {
     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" aria-hidden="true">
       <path d="M4 13h4l2 3h4l2-3h4" />
       <path d="M5 6h14l2 7v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5Z" />
+    </svg>
+  );
+}
+
+function OrganizationIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="9" y="3" width="6" height="5" rx="1" />
+      <rect x="3" y="16" width="6" height="5" rx="1" />
+      <rect x="15" y="16" width="6" height="5" rx="1" />
+      <path d="M12 8v4M6 16v-2h12v2" />
     </svg>
   );
 }

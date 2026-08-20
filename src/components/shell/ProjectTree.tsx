@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { cn } from "@/lib/cn";
+import { LinkPendingDot } from "./LinkPendingDot";
 
 export type TreeNode = {
   id: string;
@@ -94,6 +95,7 @@ function TreeItem({ node }: { node: TreeNode }) {
           >
             {node.name}
           </span>
+          <LinkPendingDot />
         </Link>
 
         {counts.overdue > 0 ? (

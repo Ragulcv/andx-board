@@ -1,6 +1,6 @@
 # AndX Board — durable handoff
 
-Last updated: 2026-08-20 (Asia/Kolkata)
+Last updated: 2026-08-21 (Asia/Kolkata)
 
 ## Resume here
 
@@ -8,7 +8,7 @@ Last updated: 2026-08-20 (Asia/Kolkata)
 - Parent workspace: `/Users/ragul/web3 development/Andx Global`
 - Branch: `main`
 - Remote: `https://github.com/Ragulcv/andx-board.git`
-- Release implementation commit: `2bef615` (`Harden AndX Board workflows and add Delivery Pulse`)
+- Current release source: the latest `main` commit (`git log -1 --oneline`).
 - Stack is intentionally unchanged: Next.js 16.3.1, React 19, TypeScript,
   Prisma 7/PostgreSQL, NextAuth, Tailwind, Playwright.
 - The implementation was committed and pushed to `main`. The production release
@@ -84,6 +84,24 @@ concurrency, and UI/accessibility.
 - Ticket delete confirmation receives focus.
 - Tertiary text contrast increased in both themes.
 - Current-page navigation state and distinct page titles added.
+- `/organization` is now a dedicated operating map with organisation leadership,
+  the complete nested product tree, direct team assignments, and project-role
+  chips. Member visibility remains access-scoped.
+- All signed-in routes share an immediate loading surface, and sidebar/project
+  links expose delayed in-flight feedback during navigation.
+
+### Performance and slow-network reliability
+
+- Vercel functions are pinned to Singapore (`sin1`) beside the Neon Singapore
+  database instead of crossing regions for every query.
+- Shell organisation data is reused from the viewer lookup, and independent
+  shell/project-tree reads execute concurrently.
+- QA index scoring is bounded to four queries regardless of project count,
+  replacing the previous per-project query loop.
+- Project membership, project deletion, and pull-request unlinking no longer look
+  complete before the server confirms persistence.
+- Rapid QA verdict revisions are ordered per test case while independent cases
+  may still save concurrently.
 
 ## Database migrations
 
@@ -102,7 +120,7 @@ Notification, and IngestMessage indexes.
 
 ## Verification already completed
 
-- Full Playwright suite: **115 passed, 1 data-dependent skip (116 total)**.
+- Full Playwright suite: **116 passed, 1 data-dependent skip (117 total)**.
 - The skip is an authorization notification test that requires a suitable seeded
   notification row; it is not a failure.
 - `npm run build`: passed.
@@ -120,6 +138,7 @@ Regression files added:
 - `e2e/accessibility.spec.ts`
 - `e2e/security-regressions.spec.ts`
 - `e2e/pulse.spec.ts`
+- `e2e/organization.spec.ts`
 
 Run the full verification from the repository root with:
 
@@ -148,6 +167,8 @@ git diff --check
   redeployed so the new value is active.
 - Production database was confirmed as the Neon project `andx-board`
   (`quiet-fog-44485032`) in `aws-ap-southeast-1`.
+- `vercel.json` pins the application functions to Vercel Singapore (`sin1`) so
+  compute and database are region-aligned.
 - A pre-migration recovery branch named
   `pre-release-2026-08-20-2bef615` was created and expires on 2026-08-27.
 - All six migrations are applied in production and Prisma reports the schema current.
@@ -164,8 +185,8 @@ git diff --check
 Production smoke verification completed after the release:
 
 - Owner login succeeds with the updated email.
-- Overview, Pulse, Projects, QA, Capture, Context, Team, My Work, Account, and
-  all eight project boards render without application errors.
+- Overview, Pulse, Projects, Organisation, QA, Capture, Context, Team, My Work,
+  Account, and all eight project boards render without application errors.
 - CSP and HSTS are active and the `X-Powered-By` header is absent.
 - A production smoke ticket was created through the deployed server action and
   deleted through the deployed server action; no test debris remains.
@@ -215,7 +236,7 @@ and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
-These are not failures in the 115 passing test paths, but should not be forgotten:
+These are not failures in the 116 passing test paths, but should not be forgotten:
 
 - `npm audit --omit=dev` reports three high advisories through Prisma CLI's
   `@prisma/config -> deepmerge-ts 7.1.5`. Prisma 7.9.1 was the latest version when

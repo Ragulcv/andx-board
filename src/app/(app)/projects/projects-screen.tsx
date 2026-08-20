@@ -180,9 +180,7 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
   }
 
   function onDelete(row: ProjectRow) {
-    const previous = rows;
     setDeleteError(null);
-    setRows(rows.filter((r) => r.id !== row.id));
 
     startTransition(async () => {
       const result = await deleteProject(row.id);
@@ -190,11 +188,11 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
         // The action refuses a project that still has children; that reason is
         // the whole point of the message, so it stays on screen rather than
         // disappearing with the toast.
-        setRows(previous);
         setDeleteError(result.error);
         toast(result.error, { variant: "error" });
         return;
       }
+      setRows((current) => current.filter((project) => project.id !== row.id));
       setConfirmingDelete(null);
       toast("Project deleted", { variant: "success" });
       router.refresh();

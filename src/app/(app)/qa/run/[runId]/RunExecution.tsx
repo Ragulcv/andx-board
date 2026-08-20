@@ -71,7 +71,12 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
 
   const [activeIndex, setActiveIndex] = useState(0);
   const [announcement, setAnnouncement] = useState("");
-  const [busyCaseId, setBusyCaseId] = useState<string | null>(null);
+  // More than one case can be saving while keyboard execution moves ahead.
+  // Track every in-flight case so an earlier response cannot make the run look
+  // fully settled while a later verdict is still being written.
+  const [busyCaseCounts, setBusyCaseCounts] = useState<Map<string, number>>(
+    () => new Map(),
+  );
   /**
    * Optimistic layer over the server rows rather than a copy of them: recording
    * a result revalidates this page, and a mirrored copy would need syncing back
@@ -83,6 +88,11 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  // A tester can revise a verdict before its first write returns. Keep writes
+  // for the same case ordered so the latest on-screen decision is also the
+  // final database value; different cases may still save concurrently.
+  const writeChains = useRef<Map<string, Promise<void>>>(new Map());
+  const writeVersions = useRef<Map<string, number>>(new Map());
 
   const items = useMemo(
     () =>
@@ -97,6 +107,20 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
   const active = items[activeIndex];
   const recorded = items.filter((i) => i.status !== "UNTESTED").length;
   const noteFor = (item: RunItem) => drafts[item.testCaseId] ?? item.notes;
+  const markBusy = (caseId: string) =>
+    setBusyCaseCounts((current) => {
+      const next = new Map(current);
+      next.set(caseId, (next.get(caseId) ?? 0) + 1);
+      return next;
+    });
+  const clearBusy = (caseId: string) =>
+    setBusyCaseCounts((current) => {
+      const next = new Map(current);
+      const remaining = (next.get(caseId) ?? 1) - 1;
+      if (remaining > 0) next.set(caseId, remaining);
+      else next.delete(caseId);
+      return next;
+    });
 
   const move = useCallback(
     (delta: number) => {
@@ -142,30 +166,48 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
           status
         ].toLowerCase()}`,
       );
-      setBusyCaseId(item.testCaseId);
+      markBusy(item.testCaseId);
 
-      startTransition(async () => {
-        const result = await recordResult({
-          testRunId: run.id,
-          testCaseId: item.testCaseId,
-          status,
-          notes: (drafts[item.testCaseId] ?? item.notes) || null,
-        });
-        setBusyCaseId(null);
+      const caseId = item.testCaseId;
+      const version = (writeVersions.current.get(caseId) ?? 0) + 1;
+      writeVersions.current.set(caseId, version);
+      const previousWrite = writeChains.current.get(caseId) ?? Promise.resolve();
+      let currentWrite = Promise.resolve();
 
-        if (!result.ok) {
-          // Roll the row back to the verdict that was on screen before.
-          setOverrides((prev) => ({
-            ...prev,
-            [item.testCaseId]: { ...prev[item.testCaseId], status: previousStatus },
-          }));
-          setAnnouncement(`Could not record ${item.title}`);
-          toast("Could not record the result", {
-            variant: "error",
-            description: result.error,
-          });
-        }
+      startTransition(() => {
+        currentWrite = (async () => {
+          try {
+            await previousWrite.catch(() => undefined);
+            const result = await recordResult({
+              testRunId: run.id,
+              testCaseId: caseId,
+              status,
+              notes: (drafts[caseId] ?? item.notes) || null,
+            });
+
+            // An older failed write must not roll back a newer optimistic
+            // verdict that is already queued behind it.
+            if (!result.ok && writeVersions.current.get(caseId) === version) {
+              setOverrides((prev) => ({
+                ...prev,
+                [caseId]: { ...prev[caseId], status: previousStatus },
+              }));
+              setAnnouncement(`Could not record ${item.title}`);
+              toast("Could not record the result", {
+                variant: "error",
+                description: result.error,
+              });
+            }
+          } finally {
+            clearBusy(caseId);
+            if (writeChains.current.get(caseId) === currentWrite) {
+              writeChains.current.delete(caseId);
+            }
+          }
+        })();
+        return currentWrite;
       });
+      writeChains.current.set(caseId, currentWrite);
 
       // A failure needs a note and probably a bug, so stay on it. Everything
       // else moves on immediately — that is where the speed comes from.
@@ -217,7 +259,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
 
   function saveNote(item: RunItem) {
     if (locked) return;
-    setBusyCaseId(item.testCaseId);
+    markBusy(item.testCaseId);
     startTransition(async () => {
       const result = await recordResult({
         testRunId: run.id,
@@ -225,7 +267,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
         status: item.status,
         notes: noteFor(item) || null,
       });
-      setBusyCaseId(null);
+      clearBusy(item.testCaseId);
       if (!result.ok) {
         toast("Could not save the note", { variant: "error", description: result.error });
         return;
@@ -236,7 +278,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
 
   function fileBug(item: RunItem) {
     if (locked) return;
-    setBusyCaseId(item.testCaseId);
+    markBusy(item.testCaseId);
     startTransition(async () => {
       // The bug description embeds the note, so persist it first.
       const saved = await recordResult({
@@ -246,7 +288,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
         notes: noteFor(item) || null,
       });
       if (!saved.ok) {
-        setBusyCaseId(null);
+        clearBusy(item.testCaseId);
         toast("Could not save the note", { variant: "error", description: saved.error });
         return;
       }
@@ -255,7 +297,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
         testRunId: run.id,
         testCaseId: item.testCaseId,
       });
-      setBusyCaseId(null);
+      clearBusy(item.testCaseId);
 
       if (!result.ok) {
         toast("Could not file the bug", { variant: "error", description: result.error });
@@ -334,10 +376,10 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
 
           {run.status === "IN_PROGRESS" && canManage ? (
             <div className="ml-auto flex items-center gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setConfirmAbandon(true)} disabled={busyCaseId !== null}>
+              <Button variant="ghost" size="sm" onClick={() => setConfirmAbandon(true)} disabled={busyCaseCounts.size > 0}>
                 Abandon
               </Button>
-              <Button variant="primary" size="sm" onClick={complete} disabled={busyCaseId !== null}>
+              <Button variant="primary" size="sm" onClick={complete} disabled={busyCaseCounts.size > 0}>
                 Complete run
               </Button>
             </div>
@@ -490,7 +532,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
                     <button
                       key={action.status}
                       type="button"
-                      disabled={locked || busyCaseId === active.testCaseId}
+                      disabled={locked || busyCaseCounts.size > 0}
                       aria-pressed={selected}
                       onClick={() => record(action.status)}
                       className={cn(
@@ -533,7 +575,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
                   <Button
                     size="sm"
                     variant="secondary"
-                    disabled={locked || busyCaseId === active.testCaseId}
+                    disabled={locked || busyCaseCounts.size > 0}
                     onClick={() => saveNote(active)}
                   >
                     Save note
@@ -552,7 +594,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
                       size="sm"
                       variant="danger"
                       leadingIcon={<BugIcon />}
-                      disabled={locked || busyCaseId === active.testCaseId}
+                      disabled={locked || busyCaseCounts.size > 0}
                       onClick={() => fileBug(active)}
                     >
                       File bug

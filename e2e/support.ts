@@ -9,10 +9,13 @@ const execFile = promisify(execFileCb);
  * Playwright does not try to collect it as a test file.
  */
 
-export const PASSWORD = "changeme123";
+export const PASSWORD = process.env.E2E_PASSWORD ?? "changeme123";
 
 export const USERS = {
-  owner: { email: "simba4web3@gmail.com", name: "Ragul" },
+  owner: {
+    email: process.env.E2E_OWNER_EMAIL ?? "simba4web3@gmail.com",
+    name: "Ragul",
+  },
   admin: { email: "pranav@andx.global", name: "Pranav" },
   dev: { email: "ritik@andx.global", name: "Ritik" },
   qa: { email: "divya@andx.global", name: "Divya" },

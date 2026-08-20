@@ -1,5 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
 
+// Specs that inspect the database directly must use the same isolated target as
+// the browser-facing app. A caller only needs to provide one E2E database URL.
+if (process.env.E2E_DATABASE_URL) {
+  process.env.DATABASE_URL = process.env.E2E_DATABASE_URL;
+}
+
 /**
  * Smoke/E2E config. Assumes a dev server is already running on 3100 and the
  * database has been seeded — the suite asserts against real seeded data

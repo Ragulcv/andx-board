@@ -73,16 +73,15 @@ export function MembersPanel({
   const [removing, setRemoving] = useState<MemberRow | null>(null);
 
   function onRoleChange(member: MemberRow, role: ProjectRole) {
-    const previous = rows;
-    setRows(rows.map((r) => (r.id === member.id ? { ...r, role } : r)));
-
     startTransition(async () => {
       const result = await upsertProjectMember({ projectId, userId: member.id, role });
       if (!result.ok) {
-        setRows(previous);
         toast(result.error, { variant: "error" });
         return;
       }
+      setRows((current) =>
+        current.map((row) => (row.id === member.id ? { ...row, role } : row)),
+      );
       toast(`${displayName(member)} is now ${role.toLowerCase()}`, { variant: "success" });
       router.refresh();
     });
@@ -92,44 +91,45 @@ export function MembersPanel({
     const person = pool.find((p) => p.id === addId);
     if (!person) return;
 
-    const previousRows = rows;
-    const previousPool = pool;
-    setRows([...rows, { ...person, role: addRole }]);
-    setPool(pool.filter((p) => p.id !== person.id));
-    setAddId("");
+    const role = addRole;
 
     startTransition(async () => {
       const result = await upsertProjectMember({
         projectId,
         userId: person.id,
-        role: addRole,
+        role,
       });
       if (!result.ok) {
-        setRows(previousRows);
-        setPool(previousPool);
-        setAddId(person.id);
         toast(result.error, { variant: "error" });
         return;
       }
+      setRows((current) => [...current, { ...person, role }]);
+      setPool((current) => current.filter((candidate) => candidate.id !== person.id));
+      setAddId("");
       toast(`${displayName(person)} added`, { variant: "success" });
       router.refresh();
     });
   }
 
   function onRemove(member: MemberRow) {
-    const previousRows = rows;
-    const previousPool = pool;
-    setRows(rows.filter((r) => r.id !== member.id));
-    setRemoving(null);
-
     startTransition(async () => {
       const result = await removeProjectMember(projectId, member.id);
       if (!result.ok) {
-        setRows(previousRows);
-        setPool(previousPool);
         toast(result.error, { variant: "error" });
         return;
       }
+      setRows((current) => current.filter((row) => row.id !== member.id));
+      setPool((current) => [
+        ...current,
+        {
+          id: member.id,
+          name: member.name,
+          email: member.email,
+          avatarUrl: member.avatarUrl,
+          orgRole: "MEMBER",
+        },
+      ]);
+      setRemoving(null);
       toast(`${displayName(member)} removed`, { variant: "success" });
       router.refresh();
     });
@@ -209,6 +209,7 @@ export function MembersPanel({
                 <Select
                   aria-label={`Role for ${displayName(member)}`}
                   value={member.role}
+                  disabled={pending}
                   onChange={(e) => onRoleChange(member, e.target.value as ProjectRole)}
                   options={PROJECT_ROLES}
                   containerClassName="w-36 shrink-0"
@@ -216,6 +217,7 @@ export function MembersPanel({
                 <Button
                   size="sm"
                   variant="danger"
+                  disabled={pending}
                   onClick={() => setRemoving(member)}
                   aria-label={`Remove ${displayName(member)}`}
                 >

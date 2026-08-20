@@ -96,14 +96,13 @@ export function TicketActions({
   }
 
   function detachPr(id: string) {
-    const previous = prs;
-    setPrs((p) => p.filter((x) => x.id !== id));
     startTransition(async () => {
       const result = await removePullRequest(id);
       if (!result.ok) {
-        setPrs(previous);
         toast(result.error, { variant: "error" });
+        return;
       }
+      setPrs((current) => current.filter((pr) => pr.id !== id));
     });
   }
 
@@ -137,6 +136,7 @@ export function TicketActions({
                 <button
                   type="button"
                   onClick={() => detachPr(pr.id)}
+                  disabled={pending}
                   aria-label="Remove pull request"
                   className="text-text-3 hover:text-danger"
                 >

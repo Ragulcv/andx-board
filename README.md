@@ -19,8 +19,8 @@ npm run seed               # load the AndX org, people, projects and sample work
 npm run dev
 ```
 
-Then open http://localhost:3000 and sign in as `simba4web3@gmail.com` with the
-password from `SEED_ADMIN_PASSWORD` (default `changeme123`).
+Then open http://localhost:3000 and sign in with `SEED_ADMIN_EMAIL` and
+`SEED_ADMIN_PASSWORD` (the development defaults are defined in `prisma/seed.ts`).
 
 `npm run seed` is development-only and idempotent — running it twice produces the
 same sample data without overwriting passwords that were changed after bootstrap.
@@ -62,6 +62,9 @@ after deployment; new invite tokens are stored only as SHA-256 digests.
 
 - **Projects are a tree.** `Project.parentId` plus a materialized `path`, so
   `AndX Global > DeFi Sensei > Tap Trading` is native data rather than a report.
+- **Organisation is an operating map.** `/organization` combines owners/admins,
+  the nested product tree and direct Lead/Developer/QA assignments. Non-admins
+  see only the projects and teammates already available to them.
 - **Permissions are two-tier.** An org role (`OWNER`/`ADMIN`/`MEMBER`) decides
   whether you see the whole tree; a project role (`LEAD`/`DEVELOPER`/`QA`/`VIEWER`)
   decides what you can do inside a project. All of it lives in `src/lib/access.ts`,

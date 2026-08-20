@@ -17,12 +17,8 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
   // A user who has not finished the tour is sent through it first.
   if (!viewer.onboardedAt) redirect("/onboarding");
 
-  const [tree, org, unreadCount] = await Promise.all([
+  const [tree, unreadCount] = await Promise.all([
     getProjectTree(viewer),
-    db.org.findUniqueOrThrow({
-      where: { id: viewer.orgId },
-      select: { name: true },
-    }),
     db.notification.count({ where: { userId: viewer.id, readAt: null } }),
   ]);
 
@@ -34,7 +30,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
         <Sidebar
           tree={tree as unknown as TreeNode[]}
           viewer={{ name: viewer.name, email: viewer.email, orgRole: viewer.orgRole }}
-          orgName={org.name}
+          orgName={viewer.orgName}
           unreadCount={unreadCount}
         />
         <main className="min-w-0 flex-1">{children}</main>

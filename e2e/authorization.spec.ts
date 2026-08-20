@@ -13,8 +13,12 @@ import { actionIds, callAction, signIn } from "./helpers";
  * Requires a dev server on E2E_BASE_URL (default :3100) against the seeded DB.
  */
 
-const PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "changeme123";
-const OWNER = "simba4web3@gmail.com";
+const PASSWORD =
+  process.env.E2E_PASSWORD ?? process.env.SEED_ADMIN_PASSWORD ?? "changeme123";
+const OWNER =
+  process.env.E2E_OWNER_EMAIL ??
+  process.env.SEED_ADMIN_EMAIL ??
+  "simba4web3@gmail.com";
 const RITIK = "ritik@andx.global";
 
 type Fixtures = {

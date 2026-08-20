@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { db } from "@/lib/db";
 import { getViewer } from "@/lib/access";
-import { getBuildQuality, getVisibleProjects } from "@/lib/queries";
+import { getBuildQualityOverview } from "@/lib/queries";
 import { Badge, EmptyState } from "@/components/ui";
 import {
   RUN_STATUS_LABEL,
@@ -20,24 +19,7 @@ export default async function QaHomePage() {
   const viewer = await getViewer();
   if (!viewer) redirect("/login");
 
-  const projects = await getVisibleProjects(viewer);
-
-  // One grouped count instead of a query per project — it only exists to tell
-  // "score of 100 because everything passes" apart from "no tests written yet".
-  const caseCounts = await db.testCase.groupBy({
-    by: ["projectId"],
-    where: { projectId: { in: projects.map((p) => p.id) }, archived: false },
-    _count: { _all: true },
-  });
-  const casesByProject = new Map(caseCounts.map((c) => [c.projectId, c._count._all]));
-
-  const cards = await Promise.all(
-    projects.map(async (project) => ({
-      project,
-      quality: await getBuildQuality(project.id, viewer),
-      caseCount: casesByProject.get(project.id) ?? 0,
-    })),
-  );
+  const cards = await getBuildQualityOverview(viewer);
 
   // Worst first: this page exists to surface the build you should not ship.
   cards.sort((a, b) => a.quality.score - b.quality.score);

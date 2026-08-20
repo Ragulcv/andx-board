@@ -8,7 +8,10 @@ import { expect, type Page } from "@playwright/test";
  * mechanics visible in the specs that use them.
  */
 
-export const OWNER = { email: "simba4web3@gmail.com", password: "changeme123" };
+export const OWNER = {
+  email: process.env.E2E_OWNER_EMAIL ?? "simba4web3@gmail.com",
+  password: process.env.E2E_PASSWORD ?? "changeme123",
+};
 
 /** Sign in through the real form — the app is invite-only and JWT-backed. */
 export async function login(page: Page): Promise<void> {
