@@ -8,7 +8,8 @@ Last updated: 2026-08-21 (Asia/Kolkata)
 - Parent workspace: `/Users/ragul/web3 development/Andx Global`
 - Branch: `main`
 - Remote: `https://github.com/Ragulcv/andx-board.git`
-- Current release source: the latest `main` commit (`git log -1 --oneline`).
+- Feature implementation commit: `3e6eb5b` (`Add organisation map and speed up navigation`).
+- Current release source is the latest `main` commit (`git log -1 --oneline`).
 - Stack is intentionally unchanged: Next.js 16.3.1, React 19, TypeScript,
   Prisma 7/PostgreSQL, NextAuth, Tailwind, Playwright.
 - The implementation was committed and pushed to `main`. The production release
@@ -156,8 +157,8 @@ git diff --check
 - GitHub and Vercel are connected.
 - Vercel project: `ragul-vasudevans-projects/andx-board`.
 - Public production alias: `https://andx-board.vercel.app`.
-- Production release deployment: `andx-board-5bl43gl5b-ragul-vasudevans-projects.vercel.app`.
-- The public alias serves the release implementation and responded successfully.
+- The public alias serves the latest `main` release and responded successfully;
+  use `vercel inspect https://andx-board.vercel.app` for its current generated URL.
 - Vercel CLI is authenticated locally as `ragul-5824`.
 - Production and Preview currently have `DATABASE_URL`, `AUTH_SECRET`,
   `NEXT_PUBLIC_APP_URL`, and `CRON_SECRET` configured.
@@ -192,6 +193,14 @@ Production smoke verification completed after the release:
   deleted through the deployed server action; no test debris remains.
 - A reversible developer-role check confirmed Team administration and an
   inaccessible cross-project board remain denied.
+- Vercel inspection confirms all application functions are in `sin1`; live
+  request headers show the `bom1::sin1` route rather than the former
+  `bom1::iad1` cross-region route.
+- Authenticated `/organization` browser coverage passes in production.
+- Warm authenticated server-page timings after region/query changes were:
+  Pulse 803ms, Projects 522ms, My Work 225ms, Capture 339ms, QA 257ms,
+  Context 194ms, Organisation 191ms, and Overview 242ms. Before this release,
+  the comparable pages measured 1.37–3.00 seconds (QA 2.62s; Pulse 3.00s).
 
 ## Input still required for optional integrations and acceptance
 
