@@ -8,11 +8,11 @@ Last updated: 2026-08-20 (Asia/Kolkata)
 - Parent workspace: `/Users/ragul/web3 development/Andx Global`
 - Branch: `main`
 - Remote: `https://github.com/Ragulcv/andx-board.git`
-- HEAD before this work: `419edb1cfe4cdefb45d65bbafb3f4664999dafe5`
+- Release implementation commit: `2bef615` (`Harden AndX Board workflows and add Delivery Pulse`)
 - Stack is intentionally unchanged: Next.js 16.3.1, React 19, TypeScript,
   Prisma 7/PostgreSQL, NextAuth, Tailwind, Playwright.
-- The working tree contains a large, intentional, **uncommitted** implementation.
-  Do not reset, checkout, clean, or discard it. Inspect before overlapping edits.
+- The implementation was committed and pushed to `main`. The production release
+  described below was built from that code.
 - No development server was intentionally left running.
 
 The user's goal is to finish the AndX Global organisational project board and
@@ -137,68 +137,81 @@ git diff --check
 - GitHub and Vercel are connected.
 - Vercel project: `ragul-vasudevans-projects/andx-board`.
 - Public production alias: `https://andx-board.vercel.app`.
-- The public alias responded successfully when last checked.
-- Existing production deployments are about a day old and **do not contain the
-  current uncommitted fixes**.
+- Production release deployment: `andx-board-5bl43gl5b-ragul-vasudevans-projects.vercel.app`.
+- The public alias serves the release implementation and responded successfully.
 - Vercel CLI is authenticated locally as `ragul-5824`.
 - Production and Preview currently have `DATABASE_URL`, `AUTH_SECRET`,
   `NEXT_PUBLIC_APP_URL`, and `CRON_SECRET` configured.
 - Vercel did not list `RESEND_API_KEY`, `EMAIL_FROM`, `OPENROUTER_API_KEY`,
   `OPENROUTER_MODEL`, or `GROQ_API_KEY` in production.
+- Production `AUTH_SECRET` was rotated after deployment and the release was
+  redeployed so the new value is active.
+- Production database was confirmed as the Neon project `andx-board`
+  (`quiet-fog-44485032`) in `aws-ap-southeast-1`.
+- A pre-migration recovery branch named
+  `pre-release-2026-08-20-2bef615` was created and expires on 2026-08-27.
+- All six migrations are applied in production and Prisma reports the schema current.
+- The production database retains the original sample data: one organisation,
+  eight users, eight projects, 23 tickets, two sprints, and one QA run.
+- The original owner account was updated to `Ragul <c.v.r.agul777@gmail.com>`;
+  existing owner sessions were revoked. Additional owners can already be added
+  from Team by inviting them with the Owner organisation role.
 - The repository `.env` points to local PostgreSQL at `127.0.0.1:51214` and a
   localhost app origin. Never upload or commit `.env`.
 - `CREDENTIALS.local.md` is local sensitive material. Do not print, commit, or
   copy it into chat/logs.
-- The current production database contents, migration level, ownership, backup
-  policy, and whether it contains seeded accounts still need explicit verification
-  before any migration or credential rotation.
 
-## User input still required before launch
+Production smoke verification completed after the release:
 
-The prior message asked the user for the following, but no choices have been
-provided yet:
+- Owner login succeeds with the updated email.
+- Overview, Pulse, Projects, QA, Capture, Context, Team, My Work, Account, and
+  all eight project boards render without application errors.
+- CSP and HSTS are active and the `X-Powered-By` header is absent.
+- A production smoke ticket was created through the deployed server action and
+  deleted through the deployed server action; no test debris remains.
+- A reversible developer-role check confirmed Team administration and an
+  inaccessible cross-project board remain denied.
 
-1. Use `andx-board.vercel.app` immediately or attach a custom domain.
-2. Keep/clean the existing production data or launch with a fresh database.
-3. Primary owner name/email and the team email/role/project-access matrix.
-4. Configure a verified Resend sender and API key for invites/password resets.
-5. Decide whether to enable OpenRouter (AI capture/context) and Groq (voice).
-6. Explicit approval to migrate production, rotate auth/legacy credentials,
-   deploy, and perform live smoke tests.
+## Input still required for optional integrations and acceptance
+
+The core application is deployed. Remaining launch inputs are:
+
+1. Add a verified Resend sender and `RESEND_API_KEY` for invites/password resets.
+2. Add `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for AI capture/context.
+3. Add `GROQ_API_KEY` for voice transcription.
+4. Confirm the real team email/role/project-access matrix and invite them.
+5. Have the QA engineer perform manual acceptance testing and record sign-off.
+6. Decide whether the seeded sample tickets remain useful or should be cleaned
+   before the board becomes the source of truth for real work.
 
 Do not request secrets in chat. Ask the user to add them directly to Vercel or
 another approved secret manager.
 
-Suggested compact reply for the user:
+Suggested compact follow-up:
 
 ```text
-Use existing Vercel URL / custom domain: ...
-Keep existing database / use fresh database: ...
-Owner: Name <email>
+Resend configured in Vercel: yes/no
+OpenRouter configured in Vercel: yes/no; model: ...
+Groq configured in Vercel: yes/no
 Team and access: ...
-Enable email: yes/no
-Enable AI and voice: yes/no
-Approved to migrate and deploy: yes/no
+Keep or clean seeded sample work: ...
+QA acceptance result: ...
 ```
 
-## Exact launch sequence after approval
+## Completed launch sequence
 
-1. Inspect the diff and preserve all existing user work.
-2. Verify the intended production database and establish/confirm a restorable
-   backup before migrations.
-3. Add/validate production environment variables. Rotate `AUTH_SECRET` before
-   first real use if the current value came from the earlier test deployment.
-4. Commit and push the reviewed working tree, unless the user explicitly prefers
-   a direct Vercel CLI deploy.
-5. Run `npx prisma migrate deploy` against the verified production database.
-6. Deploy the new production build to Vercel.
-7. Verify login, logout, redirects, project access, board writes, QA, capture,
-   Pulse, context, invitations, password reset, email delivery, mobile layout,
-   and cross-role authorization on the public origin.
-8. Rotate all accounts that ever used the shared development seed password.
-9. Reissue pending invitations revoked by the token-hardening migration.
-10. Record the deployed commit, migration status, URL, and smoke-test result in
-    this handoff.
+1. The implementation was reviewed, verified, committed, and pushed.
+2. The Neon target was confirmed and a recovery branch was created.
+3. Production `AUTH_SECRET` was rotated.
+4. All migrations were deployed successfully.
+5. The release was deployed to Vercel and aliased to the public URL.
+6. Public, authenticated, write, security-header, and cross-role smoke checks passed.
+7. There were no pending invitations to reissue at migration time.
+8. The owner identity was updated and prior owner sessions were revoked.
+
+Still required before broad team use: rotate or replace the remaining seeded
+accounts that share the development bootstrap password, configure email delivery,
+and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
@@ -229,7 +242,5 @@ These are not failures in the 115 passing test paths, but should not be forgotte
 
 ## Working-tree safety
 
-All modified and untracked application files shown by `git status` belong to the
-current implementation. Do not use `git reset --hard`, `git checkout --`, or
-`git clean`. Before deployment, review the complete diff and include new routes,
-tests, migrations, and helper modules in the commit.
+The release implementation is committed. Continue to treat `.env` and
+`CREDENTIALS.local.md` as local sensitive material and never stage or print them.
