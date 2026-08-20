@@ -153,7 +153,7 @@ git diff --check
 - All six migrations are applied in production and Prisma reports the schema current.
 - The production database retains the original sample data: one organisation,
   eight users, eight projects, 23 tickets, two sprints, and one QA run.
-- The original owner account was updated to `Ragul <c.v.r.agul777@gmail.com>`;
+- The original owner account was updated to `Ragul <cvragul777@gmail.com>`;
   existing owner sessions were revoked. Additional owners can already be added
   from Team by inviting them with the Owner organisation role.
 - The repository `.env` points to local PostgreSQL at `127.0.0.1:51214` and a
