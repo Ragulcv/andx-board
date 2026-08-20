@@ -52,16 +52,20 @@ export function Tabs({
 
   const enabled = tabs.filter((t) => !t.disabled);
 
-  function move(delta: number) {
-    if (enabled.length === 0) return;
-    const current = enabled.findIndex((t) => t.value === value);
-    const nextIndex = ((current + delta) % enabled.length + enabled.length) % enabled.length;
-    const next = enabled[nextIndex];
+  function selectAndFocus(next: TabItem | undefined) {
+    if (!next) return;
     onChange(next.value);
     // Focus follows selection, which is the expected pattern for automatic-activation tabs.
     listRef.current
       ?.querySelector<HTMLElement>(`#${CSS.escape(tabId(prefix, next.value))}`)
       ?.focus();
+  }
+
+  function move(delta: number) {
+    if (enabled.length === 0) return;
+    const current = enabled.findIndex((t) => t.value === value);
+    const nextIndex = ((current + delta) % enabled.length + enabled.length) % enabled.length;
+    selectAndFocus(enabled[nextIndex]);
   }
 
   function onKeyDown(e: ReactKeyboardEvent<HTMLDivElement>) {
@@ -76,11 +80,11 @@ export function Tabs({
         break;
       case "Home":
         e.preventDefault();
-        if (enabled[0]) onChange(enabled[0].value);
+        selectAndFocus(enabled[0]);
         break;
       case "End":
         e.preventDefault();
-        if (enabled.length) onChange(enabled[enabled.length - 1].value);
+        selectAndFocus(enabled[enabled.length - 1]);
         break;
       default:
         break;

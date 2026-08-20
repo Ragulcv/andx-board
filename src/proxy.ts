@@ -33,26 +33,29 @@ function isPublic(pathname: string): boolean {
 }
 
 /**
- * The origin the browser actually asked for.
- *
- * NextAuth's `auth()` wrapper rewrites the request URL to `AUTH_URL` when that
- * variable is set, so `req.nextUrl.origin` can name a different host or port
- * than the one serving this request — a redirect built from it would bounce the
- * user off the origin they are on. The Host header is the truth here; behind a
- * proxy the forwarded pair is.
+ * Canonical redirect origin. Forwarded host headers are attacker-controlled
+ * unless a particular proxy contract proves otherwise, so production refuses
+ * to synthesize redirects when the configured origin is absent or invalid.
  */
-function requestOrigin(req: NextRequest): string {
-  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
-  if (!host) return req.nextUrl.origin;
-  const proto =
-    req.headers.get("x-forwarded-proto") ??
-    req.nextUrl.protocol.replace(":", "");
-  return `${proto}://${host}`;
+function requestOrigin(req: NextRequest): string | null {
+  const configured = process.env.NEXT_PUBLIC_APP_URL ?? process.env.AUTH_URL;
+  if (configured) {
+    try {
+      return new URL(configured).origin;
+    } catch {
+      if (process.env.NODE_ENV === "production") return null;
+    }
+  }
+  return process.env.NODE_ENV === "production" ? null : req.nextUrl.origin;
 }
 
 export default auth((req) => {
   const { pathname, search } = req.nextUrl;
   const origin = requestOrigin(req);
+
+  if (!origin) {
+    return new NextResponse("Server origin is not configured", { status: 500 });
+  }
 
   if (isPublic(pathname)) {
     // "A signed-in user landing on /login has nothing to do there" is decided by

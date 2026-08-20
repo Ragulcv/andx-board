@@ -74,18 +74,13 @@ function BoardInner({
 
   const [tickets, setTickets] = useState<BoardTicket[]>(serverTickets);
 
-  /**
-   * Re-seed from the server only when the set of ticket IDs changes. Comparing
-   * whole rows would fight every optimistic edit; comparing IDs still catches
-   * creates and deletes that happened elsewhere.
-   */
-  const serverKey = serverTickets
-    .map((t) => t.id)
-    .sort()
-    .join(",");
-  const [lastServerKey, setLastServerKey] = useState(serverKey);
-  if (serverKey !== lastServerKey) {
-    setLastServerKey(serverKey);
+  // A router refresh can change existing rows without changing their IDs. A
+  // guarded render-time reset preserves optimistic state between refreshes but
+  // accepts every genuinely new server snapshot.
+  const serverVersion = JSON.stringify(serverTickets);
+  const [lastServerVersion, setLastServerVersion] = useState(serverVersion);
+  if (serverVersion !== lastServerVersion) {
+    setLastServerVersion(serverVersion);
     setTickets(serverTickets);
   }
 

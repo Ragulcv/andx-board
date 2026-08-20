@@ -1,9 +1,13 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { getViewer, isOrgAdmin } from "@/lib/access";
 import { getActivityFeed, getMyWork, getProjectTree } from "@/lib/queries";
 import { Avatar, Badge, EmptyState } from "@/components/ui";
+import { isPastDueDate } from "@/lib/dates";
+
+export const metadata: Metadata = { title: "Overview — AndX Board" };
 
 export default async function OverviewPage() {
   const viewer = await getViewer();
@@ -60,7 +64,7 @@ export default async function OverviewPage() {
           ) : (
             <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
               {myWork.slice(0, 12).map((t) => {
-                const overdue = t.dueDate && t.dueDate < new Date();
+                const overdue = t.dueDate && isPastDueDate(t.dueDate);
                 return (
                   <li key={t.id}>
                     <Link
@@ -185,6 +189,10 @@ const VERBS: Record<string, string> = {
   "project.created": "created project",
   "project.archived": "archived",
   "member.added": "added someone to",
+  "sprint.created": "planned a sprint for",
+  "sprint.started": "started a sprint for",
+  "sprint.completed": "completed a sprint for",
+  "sprint.cancelled": "cancelled a sprint for",
   "test.failed": "recorded a failure on",
   "test.passed": "passed a test on",
   "context.submitted": "submitted context for",

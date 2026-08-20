@@ -76,6 +76,7 @@ test.beforeAll(async () => {
   await owner.get("/qa");
   await owner.get("/context");
   await owner.get("/capture");
+  await owner.get("/pulse");
   await owner.get("/team");
   await owner.get("/my");
   await owner.get("/account");
@@ -296,6 +297,28 @@ test.describe("a MEMBER cannot mutate a project they are not on", () => {
 
     const board = await (await owner.get(`/p/${f.pred}`)).text();
     expect(board).not.toContain("authz probe mom");
+  });
+
+  test("sprint actions cannot plan or operate a foreign project's sprint", async () => {
+    const planned = await callAction(ritik, "/pulse", action("sprints.createSprint"), [
+      {
+        projectId: f.pred,
+        name: "authz probe sprint",
+        startDate: "2026-08-19",
+        endDate: "2026-08-30",
+      },
+    ]);
+    expect(planned.body).toContain("Project not found");
+
+    test.skip(!f.tapSprint, "no Tap Trading sprint in the seed");
+    const started = await callAction(ritik, "/pulse", action("sprints.startSprint"), [
+      f.tapSprint,
+    ]);
+    const completed = await callAction(ritik, "/pulse", action("sprints.completeSprint"), [
+      { sprintId: f.tapSprint, review: "authz probe" },
+    ]);
+    expect(started.body).toContain("Sprint not found");
+    expect(completed.body).toContain("Sprint not found");
   });
 });
 

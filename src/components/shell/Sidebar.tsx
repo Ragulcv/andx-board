@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/cn";
 import { ProjectTree, type TreeNode } from "./ProjectTree";
 import { ThemeToggle } from "./ThemeToggle";
@@ -17,6 +17,7 @@ type Props = {
 
 const NAV = [
   { href: "/", label: "Overview", icon: GridIcon },
+  { href: "/pulse", label: "Delivery pulse", icon: PulseIcon },
   { href: "/projects", label: "Projects", icon: FolderIcon },
   { href: "/my", label: "My work", icon: InboxIcon },
   { href: "/capture", label: "Capture", icon: MicIcon },
@@ -27,6 +28,55 @@ const NAV = [
 export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const body = document.body;
+    const main = document.querySelector("main");
+    const trigger = triggerRef.current;
+    const previousOverflow = body.style.overflow;
+    body.style.overflow = "hidden";
+    main?.setAttribute("inert", "");
+    closeRef.current?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setMobileOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const focusable = Array.from(
+        drawerRef.current?.querySelectorAll<HTMLElement>(
+          'a[href],button:not([disabled]),[tabindex]:not([tabindex="-1"])',
+        ) ?? [],
+      ).filter((element) => element.offsetParent !== null);
+      if (focusable.length === 0) return;
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      body.style.overflow = previousOverflow;
+      main?.removeAttribute("inert");
+      trigger?.focus();
+    };
+  }, [mobileOpen]);
 
   const content = (
     <div className="flex h-full flex-col gap-4 p-3">
@@ -49,6 +99,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
                 <Link
                   href={href}
                   onClick={() => setMobileOpen(false)}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-2.5 rounded px-2 py-1.5 text-sm",
                     active
@@ -91,6 +142,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
     <>
       {/* Mobile trigger. The sidebar is a drawer below lg. */}
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setMobileOpen(true)}
         aria-label="Open navigation"
@@ -117,7 +169,24 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <div className="absolute inset-y-0 left-0 w-64 border-r border-border bg-surface">
+          <div
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigation"
+            className="absolute inset-y-0 left-0 w-64 border-r border-border bg-surface shadow-lg"
+          >
+            <button
+              ref={closeRef}
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              aria-label="Close navigation"
+              className="absolute right-2 top-2 z-10 rounded-md p-1.5 text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
             {content}
           </div>
         </div>
@@ -137,6 +206,14 @@ function GridIcon() {
       <rect x="14" y="3" width="7" height="7" rx="1" />
       <rect x="3" y="14" width="7" height="7" rx="1" />
       <rect x="14" y="14" width="7" height="7" rx="1" />
+    </svg>
+  );
+}
+
+function PulseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12h4l2.3-6 4.2 12 2.2-6H21" />
     </svg>
   );
 }

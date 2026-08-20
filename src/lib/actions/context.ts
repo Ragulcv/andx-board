@@ -11,7 +11,8 @@ import {
   requireViewer,
 } from "@/lib/access";
 import { logActivity } from "@/lib/activity";
-import { analyzeContextSubmission } from "@/lib/ai";
+import { analyzeContextSubmission, hasLlm } from "@/lib/ai";
+import { AI_HOURLY, consumeUsageQuota } from "@/lib/usage-quota";
 
 export type ActionResult<T = void> =
   | ({ ok: true } & (T extends void ? object : { data: T }))
@@ -51,6 +52,17 @@ export async function submitContext(input: z.input<typeof submitSchema>) {
     const parsed = submitSchema.parse(input);
     const viewer = await requireViewer();
     await requireProjectAccess(parsed.projectId, viewer);
+    const contributor = await db.projectMember.findFirst({
+      where: {
+        projectId: parsed.projectId,
+        userId: viewer.id,
+        role: { in: ["DEVELOPER", "LEAD"] },
+      },
+      select: { id: true },
+    });
+    if (!contributor) {
+      throw new AccessError("Only project developers and leads submit context");
+    }
 
     const previous = await db.contextSubmission.findFirst({
       where: { projectId: parsed.projectId, userId: viewer.id },
@@ -73,6 +85,10 @@ export async function submitContext(input: z.input<typeof submitSchema>) {
         take: 60,
       }),
     ]);
+
+    if (!unchanged && hasLlm()) {
+      await consumeUsageQuota(`ai:${viewer.orgId}:${viewer.id}`, AI_HOURLY);
+    }
 
     const analysis = unchanged
       ? null

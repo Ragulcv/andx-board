@@ -1,6 +1,14 @@
 "use client";
 
-import { useId, useRef, useState, type ReactNode } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  useId,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import { cn } from "@/lib/cn";
 
 export type TooltipSide = "top" | "bottom" | "left" | "right";
@@ -14,7 +22,7 @@ const SIDE: Record<TooltipSide, string> = {
 
 export interface TooltipProps {
   content: ReactNode;
-  children: ReactNode;
+  children: ReactElement<{ "aria-describedby"?: string }>;
   side?: TooltipSide;
   /** Delay before showing on hover, in ms. Keyboard focus shows immediately. */
   delay?: number;
@@ -49,6 +57,13 @@ export function Tooltip({
     setOpen(false);
   }
 
+  const describedBy = [children.props["aria-describedby"], open && !disabled ? id : null]
+    .filter(Boolean)
+    .join(" ") || undefined;
+  const trigger = isValidElement(children)
+    ? cloneElement(children, { "aria-describedby": describedBy })
+    : children;
+
   return (
     <span
       className={cn("relative inline-flex", className)}
@@ -60,9 +75,8 @@ export function Tooltip({
       onKeyDown={(e) => {
         if (e.key === "Escape") hide();
       }}
-      aria-describedby={open ? id : undefined}
     >
-      {children}
+      {trigger}
       {open && !disabled ? (
         <span
           role="tooltip"

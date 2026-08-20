@@ -59,7 +59,7 @@ extra click or field is a threat to that.
 
 ## Phases
 
-1. **Spine** (current): tenancy, invite-only auth, project tree, typed tickets, Kanban + List,
+1. **Spine**: tenancy, invite-only auth, project tree, typed tickets, Kanban + List,
    assignment, email notify.
 2. **Capture**: one box, type or speak. LLM parses to a structured draft, user confirms, ticket
    is filed. WhatsApp adapter behind the same pipeline.
@@ -70,3 +70,12 @@ extra click or field is a threat to that.
 
 Also in scope, threaded through: interactive role-based onboarding tour, and mandatory
 CLAUDE.md submission every 3 days (compliance tracking + version diffs + AI drift analysis).
+
+## Implementation status
+
+- **Shipped:** Spine, Capture, QA, role-based onboarding, project tree roll-ups, meeting-note
+  extraction, and CLAUDE.md submission/compliance.
+- **Intelligence in progress:** Delivery Pulse, sprint planning/start/review, stale/blocked/
+  overdue/unowned triage, and sprint health are shipped. Scheduled nudges, slippage alerts,
+  and the daily digest remain.
+- **Next:** scheduled intelligence jobs and sprint-assisted planning/review summaries.

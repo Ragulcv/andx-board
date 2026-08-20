@@ -22,7 +22,7 @@
 
   --text: #17171c;
   --text-2: #5c5c68;
-  --text-3: #8b8b98;
+  --text-3: #6b6b78;
 
   --accent: #5b5bd6;
   --accent-hover: #4a4ac4;
@@ -64,7 +64,7 @@
 
   --text: #f2f2f5;
   --text-2: #a1a1af;
-  --text-3: #6e6e7c;
+  --text-3: #858594;
 
   --accent: #7b7bf0;
   --accent-hover: #8f8ff5;
@@ -135,8 +135,10 @@
   --shadow-lg: var(--shadow-lg);
 
   --radius-DEFAULT: var(--radius);
-  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  /* Local-first stacks keep builds deterministic and avoid a runtime or build
+     dependency on a third-party font host. */
+  --font-sans: "Avenir Next", Avenir, "Segoe UI", ui-sans-serif, sans-serif;
+  --font-mono: "SFMono-Regular", "Cascadia Code", Consolas, ui-monospace, monospace;
 }
 
 * {

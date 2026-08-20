@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { formatDistanceToNow } from "date-fns";
 import { getViewer } from "@/lib/access";
 import { getTicket } from "@/lib/queries";
+import { isPastDueDate } from "@/lib/dates";
 import { Avatar, Badge } from "@/components/ui";
 import { TicketActions } from "./ticket-actions";
 
@@ -38,7 +39,7 @@ export default async function TicketPage({
   const ticket = await getTicket(ticketId, viewer).catch(() => null);
   if (!ticket) notFound();
 
-  const overdue = ticket.dueDate && !ticket.closedAt && ticket.dueDate < new Date();
+  const overdue = ticket.dueDate && !ticket.closedAt && isPastDueDate(ticket.dueDate);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 lg:px-8">

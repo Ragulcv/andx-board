@@ -11,6 +11,7 @@ import {
   labelClass,
   Spinner,
 } from "@/components/auth/AuthShell";
+import { safeRedirectPath } from "@/lib/safe-redirect";
 
 export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const router = useRouter();
@@ -43,7 +44,10 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
       return;
     }
 
-    router.replace(callbackUrl);
+    // Recheck at the navigation boundary as defence in depth. Props can be
+    // changed by future callers; this component must never become an external
+    // redirect primitive on its own.
+    router.replace(safeRedirectPath(callbackUrl));
     router.refresh();
   }
 

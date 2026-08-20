@@ -30,33 +30,38 @@ export async function chat(opts: ChatOptions): Promise<string | null> {
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return null;
 
-  const res = await fetch(OPENROUTER_URL, {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${key}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      model: process.env.OPENROUTER_MODEL || "anthropic/claude-3.5-haiku",
-      max_tokens: opts.maxTokens ?? 800,
-      temperature: 0.1,
-      ...(opts.json && { response_format: { type: "json_object" } }),
-      messages: [
-        { role: "system", content: opts.system },
-        { role: "user", content: opts.user },
-      ],
-    }),
-  });
+  try {
+    const res = await fetch(OPENROUTER_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(30_000),
+      headers: {
+        Authorization: `Bearer ${key}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: process.env.OPENROUTER_MODEL || "anthropic/claude-3.5-haiku",
+        max_tokens: opts.maxTokens ?? 800,
+        temperature: 0.1,
+        ...(opts.json && { response_format: { type: "json_object" } }),
+        messages: [
+          { role: "system", content: opts.system },
+          { role: "user", content: opts.user },
+        ],
+      }),
+    });
 
-  if (!res.ok) {
-    console.error("openrouter error", res.status, await res.text().catch(() => ""));
+    if (!res.ok) {
+      console.error("openrouter request failed", res.status);
+      return null;
+    }
+    const body = (await res.json()) as {
+      choices?: { message?: { content?: string } }[];
+    };
+    return body.choices?.[0]?.message?.content ?? null;
+  } catch (err) {
+    console.error("openrouter request failed", err instanceof Error ? err.name : "unknown");
     return null;
   }
-
-  const body = (await res.json()) as {
-    choices?: { message?: { content?: string } }[];
-  };
-  return body.choices?.[0]?.message?.content ?? null;
 }
 
 /** Transcribe an audio blob with Groq Whisper. Returns null when unconfigured. */
@@ -72,17 +77,22 @@ export async function transcribe(
   form.append("model", "whisper-large-v3-turbo");
   form.append("response_format", "text");
 
-  const res = await fetch(GROQ_TRANSCRIBE_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${key}` },
-    body: form,
-  });
-
-  if (!res.ok) {
-    console.error("groq transcribe error", res.status, await res.text().catch(() => ""));
+  try {
+    const res = await fetch(GROQ_TRANSCRIBE_URL, {
+      method: "POST",
+      signal: AbortSignal.timeout(60_000),
+      headers: { Authorization: `Bearer ${key}` },
+      body: form,
+    });
+    if (!res.ok) {
+      console.error("groq transcription failed", res.status);
+      return null;
+    }
+    return (await res.text()).trim();
+  } catch (err) {
+    console.error("groq transcription failed", err instanceof Error ? err.name : "unknown");
     return null;
   }
-  return (await res.text()).trim();
 }
 
 // ---------------------------------------------------------------------------

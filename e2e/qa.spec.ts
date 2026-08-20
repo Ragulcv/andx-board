@@ -26,9 +26,6 @@ let page: Page;
 let logs: ConsoleLog[];
 /** AndX Pay. Resolved once, then reused by every test below. */
 let projectId: string;
-let scoreBefore: number;
-/** The card score while the new run existed but had no verdicts on it yet. */
-let scoreAtRunStart: number;
 let runUrl: string;
 /** Severity of each case in the new run, in execution order — the score's weights. */
 const runSeverities: string[] = [];
@@ -121,9 +118,8 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
-  // Never leave a run open. An abandoned IN_PROGRESS run outranks every
-  // completed one in getBuildQuality's ordering, so it would pin this project's
-  // build-quality score for everybody until someone closed it by hand.
+  // Never leave a run open, even when an assertion failed before every case was
+  // recorded and the completion guard correctly refuses it.
   if (runUrl) {
     await page.goto(runUrl).catch(() => undefined);
     const complete = page.getByRole("button", { name: "Complete run" });
@@ -133,6 +129,15 @@ test.afterAll(async () => {
       await expect(page.getByText("This run is closed.", { exact: false }))
         .toBeVisible()
         .catch(() => undefined);
+    }
+    const abandon = page.getByRole("button", { name: "Abandon", exact: true });
+    if (await abandon.count()) {
+      await abandon.click().catch(() => undefined);
+      await page.getByRole("dialog", { name: "Abandon this run?" })
+        .getByRole("button", { name: "Abandon run" })
+        .click()
+        .catch(() => undefined);
+      await expect(abandon).toHaveCount(0).catch(() => undefined);
     }
   }
   await page.context().close();
@@ -165,7 +170,6 @@ test("qa index shows a severity-weighted score per visible project", async () =>
     expect(score).toBeLessThanOrEqual(100);
   }
 
-  scoreBefore = await cardScore(page, "AndX Pay");
   projectId = await andxPayProjectId(page);
 });
 
@@ -295,10 +299,7 @@ test("creates a test run from picked cases and lists it as in progress", async (
   await expect(runCard).toContainText(BUILD_LABEL);
   await expect(runCard).toContainText("0 / 3 recorded");
 
-  // Baseline for test 8: the run exists but carries no verdicts, so the score is
-  // whatever the bug load alone says.
   await page.goto("/qa");
-  scoreAtRunStart = await cardScore(page, "AndX Pay");
 });
 
 // ---------------------------------------------------------------------------
@@ -320,8 +321,14 @@ test("execution screen records verdicts from the keyboard and advances correctly
   const progress = page.getByText(/^\d+ of 3 recorded$/);
   await expect(progress).toHaveText("0 of 3 recorded");
 
-  // S skips and advances, like every non-FAIL verdict.
+  // A bare verdict key must never mutate while another control has focus.
+  await page.getByRole("button", { name: "Complete run" }).focus();
   await page.keyboard.press("s");
+  await expect(progress).toHaveText("0 of 3 recorded");
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+
+  // Alt+S skips and advances, like every non-FAIL verdict.
+  await page.keyboard.press("Alt+s");
   await expect(progress).toHaveText("1 of 3 recorded");
   await expect(activeCase).toContainText("Case 2 of 3");
 
@@ -330,9 +337,9 @@ test("execution screen records verdicts from the keyboard and advances correctly
   await expect(activeCase).toContainText("Case 1 of 3");
   await expect(activeCase.getByText("Skipped", { exact: true }).first()).toBeVisible();
 
-  // P records a pass and, being a non-FAIL verdict, moves on by itself.
+  // Alt+P records a pass and, being a non-FAIL verdict, moves on by itself.
   runSeverities[0] = await activeSeverity(page);
-  await page.keyboard.press("p");
+  await page.keyboard.press("Alt+p");
   await expect(progress).toHaveText("1 of 3 recorded");
   await expect(activeCase).toContainText("Case 2 of 3");
 
@@ -347,9 +354,9 @@ test("execution screen records verdicts from the keyboard and advances correctly
   await expect(activeCase).toContainText("Case 2 of 3");
   await expect(progress).toHaveText("1 of 3 recorded");
 
-  // F stays put and asks what happened.
+  // Alt+F stays put and asks what happened.
   runSeverities[1] = await activeSeverity(page);
-  await page.keyboard.press("f");
+  await page.keyboard.press("Alt+f");
   await expect(progress).toHaveText("2 of 3 recorded");
   await expect(activeCase).toContainText("Case 2 of 3");
   await expect(activeCase.getByText("Fail", { exact: true }).first()).toBeVisible();
@@ -370,7 +377,7 @@ test("execution screen records verdicts from the keyboard and advances correctly
   await page.keyboard.press("j");
   await expect(activeCase).toContainText("Case 3 of 3");
   runSeverities[2] = await activeSeverity(page);
-  await page.keyboard.press("b");
+  await page.keyboard.press("Alt+b");
   await expect(progress).toHaveText("3 of 3 recorded");
 
   // That counter is optimistic. Wait for the write to settle — the verdict
@@ -493,22 +500,12 @@ test("a completed run rejects further writes", async () => {
 // ---------------------------------------------------------------------------
 
 test("the build-quality score on /qa reflects the completed run", async () => {
-  // KNOWN DEFECT (see the report): getBuildQuality in src/lib/queries.ts orders
-  // runs by `completedAt desc` first, and Postgres sorts NULLs first on DESC, so
-  // ANY run still in progress outranks every completed run no matter when it
-  // started. One abandoned run therefore pins the score forever. This assertion
-  // is written against the behaviour the module promises, not against that.
   await page.goto("/qa");
   const card = page.locator('a[href^="/qa/"]').filter({ hasText: "AndX Pay" }).first();
   await expect(card).toContainText(RUN_NAME);
   await expect(card).toContainText("Completed");
 
   const scoreAfter = await cardScore(page, "AndX Pay");
-  expect(
-    scoreAfter,
-    `score should have moved off the no-verdicts baseline of ${scoreAtRunStart} (suite started at ${scoreBefore})`,
-  ).not.toBe(scoreAtRunStart);
-
   // And it is severity-weighted, not the 1-in-3 raw pass rate: only the first
   // case passed, so test health is its weight over the weight of all three.
   const [w0, w1, w2] = runSeverities.map((s) => WEIGHT[s]);

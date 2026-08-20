@@ -41,17 +41,17 @@ enum ProjectRole {
 }
 
 model Org {
-  id        String   @id @default(cuid())
-  name      String
-  slug      String   @unique
+  id                 String   @id @default(cuid())
+  name               String
+  slug               String   @unique
   /// How often developers must submit their CLAUDE.md context file, in days.
-  contextCadenceDays Int @default(3)
-  createdAt DateTime @default(now())
+  contextCadenceDays Int      @default(3)
+  createdAt          DateTime @default(now())
 
-  memberships  Membership[]
-  projects     Project[]
-  invites      Invite[]
-  activities   Activity[]
+  memberships    Membership[]
+  projects       Project[]
+  invites        Invite[]
+  activities     Activity[]
   ingestMessages IngestMessage[]
 }
 
@@ -73,28 +73,28 @@ model User {
   tokenVersion Int       @default(0)
   createdAt    DateTime  @default(now())
 
-  memberships       Membership[]
-  projectMembers    ProjectMember[]
-  assignedTickets   Ticket[]         @relation("TicketAssignee")
-  reportedTickets   Ticket[]         @relation("TicketReporter")
-  comments          Comment[]
-  activities        Activity[]
-  notifications     Notification[]
-  ingestMessages    IngestMessage[]
+  memberships        Membership[]
+  projectMembers     ProjectMember[]
+  assignedTickets    Ticket[]             @relation("TicketAssignee")
+  reportedTickets    Ticket[]             @relation("TicketReporter")
+  comments           Comment[]
+  activities         Activity[]
+  notifications      Notification[]
+  ingestMessages     IngestMessage[]
   contextSubmissions ContextSubmission[]
-  testResults       TestResult[]
-  createdTestCases  TestCase[]
-  createdTestRuns   TestRun[]
-  invitesSent       Invite[]         @relation("InviteSender")
-  onboarding        OnboardingProgress?
-  resetTokens       PasswordResetToken[]
+  testResults        TestResult[]
+  createdTestCases   TestCase[]
+  createdTestRuns    TestRun[]
+  invitesSent        Invite[]             @relation("InviteSender")
+  onboarding         OnboardingProgress?
+  resetTokens        PasswordResetToken[]
 }
 
 model Membership {
-  id     String  @id @default(cuid())
-  userId String
-  orgId  String
-  role   OrgRole @default(MEMBER)
+  id       String   @id @default(cuid())
+  userId   String
+  orgId    String
+  role     OrgRole  @default(MEMBER)
   joinedAt DateTime @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -119,17 +119,17 @@ model ProjectMember {
 }
 
 model Invite {
-  id        String   @id @default(cuid())
-  orgId     String
-  email     String
-  orgRole   OrgRole  @default(MEMBER)
+  id          String    @id @default(cuid())
+  orgId       String
+  email       String
+  orgRole     OrgRole   @default(MEMBER)
   /// Projects + roles to grant on acceptance: [{ projectId, role }]
-  grants    Json     @default("[]")
-  token     String   @unique
-  expiresAt DateTime
-  acceptedAt DateTime?
+  grants      Json      @default("[]")
+  token       String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
   invitedById String?
-  createdAt DateTime @default(now())
+  createdAt   DateTime  @default(now())
 
   org       Org   @relation(fields: [orgId], references: [id], onDelete: Cascade)
   invitedBy User? @relation("InviteSender", fields: [invitedById], references: [id], onDelete: SetNull)
@@ -149,42 +149,56 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Shared fixed-window quotas for paid external services. Unlike an in-memory
+/// limiter, every application instance increments the same database row.
+model UsageWindow {
+  id          String   @id @default(cuid())
+  key         String
+  windowStart DateTime
+  count       Int      @default(1)
+  expiresAt   DateTime
+
+  @@unique([key, windowStart])
+  @@index([expiresAt])
+}
+
 // ---------------------------------------------------------------------------
 // Work
 // ---------------------------------------------------------------------------
 
 model Project {
-  id       String  @id @default(cuid())
-  orgId    String
-  parentId String?
-  name     String
+  id                 String   @id @default(cuid())
+  orgId              String
+  parentId           String?
+  name               String
   /// Short uppercase code used to build ticket keys, e.g. "AXP" -> AXP-42.
-  key      String
-  color    String  @default("#B7FF00")
-  description String?
+  key                String
+  color              String   @default("#B7FF00")
+  description        String?
   /// Materialized ancestor path ("/rootId/childId/") so subtree queries are one
   /// indexed LIKE instead of a recursive walk. Maintained on create/move.
-  path     String  @default("/")
-  depth    Int     @default(0)
-  archived Boolean @default(false)
-  prdUrl   String?
+  path               String   @default("/")
+  depth              Int      @default(0)
+  archived           Boolean  @default(false)
+  archivedByAncestor Boolean  @default(false)
+  prdUrl             String?
   /// Next ticket number for this project, used to mint keys atomically.
-  ticketSeq Int    @default(0)
-  createdAt DateTime @default(now())
+  ticketSeq          Int      @default(0)
+  createdAt          DateTime @default(now())
 
   org      Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
   parent   Project?  @relation("ProjectTree", fields: [parentId], references: [id], onDelete: Restrict)
   children Project[] @relation("ProjectTree")
 
-  members  ProjectMember[]
-  columns  Column[]
-  tickets  Ticket[]
-  labels   Label[]
-  sprints  Sprint[]
-  testCases TestCase[]
-  testRuns TestRun[]
+  members            ProjectMember[]
+  columns            Column[]
+  tickets            Ticket[]
+  labels             Label[]
+  sprints            Sprint[]
+  testCases          TestCase[]
+  testRuns           TestRun[]
   contextSubmissions ContextSubmission[]
-  activities Activity[]
+  activities         Activity[]
 
   @@unique([orgId, key])
   @@index([orgId, path])
@@ -245,29 +259,29 @@ enum TicketSize {
 }
 
 model Ticket {
-  id          String      @id @default(cuid())
+  id             String      @id @default(cuid())
   /// Human key, e.g. "AXP-42". Unique per org.
-  key         String
-  projectId   String
-  columnId    String
-  type        TicketType  @default(TASK)
-  title       String
-  description String?
-  severity    Severity?
-  priority    Priority    @default(MEDIUM)
-  size        TicketSize?
-  order       Int         @default(0)
-  dueDate     DateTime?
-  assigneeId  String?
-  reporterId  String?
-  sprintId    String?
+  key            String
+  projectId      String
+  columnId       String
+  type           TicketType  @default(TASK)
+  title          String
+  description    String?
+  severity       Severity?
+  priority       Priority    @default(MEDIUM)
+  size           TicketSize?
+  order          Int         @default(0)
+  dueDate        DateTime?
+  assigneeId     String?
+  reporterId     String?
+  sprintId       String?
   /// One level of nesting only. No deep subtask trees by design.
-  parentId    String?
-  createdAt   DateTime    @default(now())
-  updatedAt   DateTime    @updatedAt
-  closedAt    DateTime?
+  parentId       String?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  closedAt       DateTime?
   /// Last time a human did anything to this ticket; the staleness agent reads this.
-  lastActivityAt DateTime @default(now())
+  lastActivityAt DateTime    @default(now())
 
   project  Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   column   Column   @relation(fields: [columnId], references: [id], onDelete: Restrict)
@@ -277,12 +291,12 @@ model Ticket {
   parent   Ticket?  @relation("TicketSubtasks", fields: [parentId], references: [id], onDelete: SetNull)
   subtasks Ticket[] @relation("TicketSubtasks")
 
-  labels       Label[]       @relation("TicketLabels")
-  comments     Comment[]
-  pullRequests PullRequest[]
-  activities   Activity[]
+  labels         Label[]         @relation("TicketLabels")
+  comments       Comment[]
+  pullRequests   PullRequest[]
+  activities     Activity[]
   /// Test results that filed this ticket as a bug.
-  testResults  TestResult[]
+  testResults    TestResult[]
   ingestMessages IngestMessage[]
 
   @@unique([projectId, key])
@@ -321,23 +335,32 @@ enum SprintStatus {
   PLANNED
   ACTIVE
   COMPLETED
+  CANCELLED
 }
 
 model Sprint {
-  id        String       @id @default(cuid())
-  projectId String
-  name      String
-  goal      String?
-  status    SprintStatus @default(PLANNED)
-  startDate DateTime
-  endDate   DateTime
+  id                  String       @id @default(cuid())
+  projectId           String
+  name                String
+  goal                String?
+  status              SprintStatus @default(PLANNED)
+  startDate           DateTime
+  endDate             DateTime
   /// Written at completion: what shipped, what slipped, agent-assisted summary.
-  review    String?
-  createdAt DateTime     @default(now())
+  review              String?
+  completedAt         DateTime?
+  /// Immutable completion-time metrics. Live ticket changes must not rewrite a
+  /// sprint review that the product presents as a permanent record.
+  completedTotal      Int?
+  completedDone       Int?
+  completedOverdue    Int?
+  completedUnassigned Int?
+  completedBlocked    Int?
+  createdAt           DateTime     @default(now())
 
-  project  Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  tickets  Ticket[]
-  testRuns TestRun[]
+  project            Project             @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  tickets            Ticket[]
+  testRuns           TestRun[]
   contextSubmissions ContextSubmission[]
 
   @@index([projectId, status])
@@ -394,6 +417,7 @@ model TestRun {
   results   TestResult[]
 
   @@index([projectId, status])
+  @@index([projectId, completedAt(sort: Desc)])
 }
 
 enum TestStatus {
@@ -415,10 +439,10 @@ model TestResult {
   executedById String?
   executedAt   DateTime?
 
-  testRun   TestRun  @relation(fields: [testRunId], references: [id], onDelete: Cascade)
-  testCase  TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
-  bugTicket Ticket?  @relation(fields: [bugTicketId], references: [id], onDelete: SetNull)
-  executedBy User?   @relation(fields: [executedById], references: [id], onDelete: SetNull)
+  testRun    TestRun  @relation(fields: [testRunId], references: [id], onDelete: Cascade)
+  testCase   TestCase @relation(fields: [testCaseId], references: [id], onDelete: Cascade)
+  bugTicket  Ticket?  @relation(fields: [bugTicketId], references: [id], onDelete: SetNull)
+  executedBy User?    @relation(fields: [executedById], references: [id], onDelete: SetNull)
 
   @@unique([testRunId, testCaseId])
   @@index([testCaseId])
@@ -438,6 +462,7 @@ enum IngestSource {
 enum IngestStatus {
   PENDING
   PARSED
+  CONFIRMING
   CONFIRMED
   REJECTED
   FAILED
@@ -459,6 +484,7 @@ model IngestMessage {
   /// Set once confirmed and a ticket exists.
   ticketId   String?
   createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
 
   org    Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   author User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
@@ -466,6 +492,7 @@ model IngestMessage {
 
   @@index([orgId, status])
   @@index([authorId])
+  @@index([authorId, createdAt(sort: Desc)])
 }
 
 // ---------------------------------------------------------------------------
@@ -473,16 +500,16 @@ model IngestMessage {
 // ---------------------------------------------------------------------------
 
 model ContextSubmission {
-  id         String   @id @default(cuid())
-  projectId  String
-  userId     String
-  sprintId   String?
+  id          String   @id @default(cuid())
+  projectId   String
+  userId      String
+  sprintId    String?
   /// Raw CLAUDE.md contents at submission time.
-  content    String
+  content     String
   /// Previous submission by the same user on the same project, for diffing.
-  previousId String?  @unique
+  previousId  String?  @unique
   /// AI output: { summary, changeSummary, driftFlags[], healthScore, risks[] }
-  analysis   Json?
+  analysis    Json?
   submittedAt DateTime @default(now())
 
   project  Project            @relation(fields: [projectId], references: [id], onDelete: Cascade)
@@ -505,20 +532,20 @@ enum PrState {
 /// Ships as a plain URL and upgrades in place: once the GitHub App is installed,
 /// webhooks populate the live fields with no migration and no UI rework.
 model PullRequest {
-  id           String   @id @default(cuid())
-  ticketId     String
-  url          String
-  provider     String   @default("github")
+  id            String    @id @default(cuid())
+  ticketId      String
+  url           String
+  provider      String    @default("github")
   /// Live fields, null until a GitHub App install backfills them.
-  number       Int?
-  title        String?
-  state        PrState  @default(UNKNOWN)
+  number        Int?
+  title         String?
+  state         PrState   @default(UNKNOWN)
   checksPassing Boolean?
-  additions    Int?
-  deletions    Int?
-  mergedAt     DateTime?
-  lastSyncedAt DateTime?
-  createdAt    DateTime @default(now())
+  additions     Int?
+  deletions     Int?
+  mergedAt      DateTime?
+  lastSyncedAt  DateTime?
+  createdAt     DateTime  @default(now())
 
   ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 
@@ -557,34 +584,35 @@ enum NotificationChannel {
 }
 
 model Notification {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
   /// e.g. "ticket.assigned", "nudge.stale", "context.due", "digest.daily"
   type      String
   title     String
   body      String?
   linkUrl   String?
-  meta      Json     @default("{}")
+  meta      Json      @default("{}")
   readAt    DateTime?
   emailedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, readAt])
+  @@index([userId, createdAt(sort: Desc)])
 }
 
 model OnboardingProgress {
-  id             String   @id @default(cuid())
-  userId         String   @unique
+  id             String    @id @default(cuid())
+  userId         String    @unique
   /// Which role track they were given: "dev" | "qa" | "admin"
   track          String
   /// Step ids already completed.
-  completedSteps Json     @default("[]")
+  completedSteps Json      @default("[]")
   /// Answers to the few questions the tour asks.
-  answers        Json     @default("{}")
+  answers        Json      @default("{}")
   completedAt    DateTime?
-  startedAt      DateTime @default(now())
+  startedAt      DateTime  @default(now())
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

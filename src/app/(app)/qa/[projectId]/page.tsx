@@ -77,7 +77,7 @@ export default async function ProjectQaPage({
       select: { id: true, key: true, title: true },
     }),
     db.sprint.findMany({
-      where: { projectId, status: { not: "COMPLETED" } },
+      where: { projectId, status: { in: ["PLANNED", "ACTIVE"] } },
       orderBy: { startDate: "desc" },
       take: 20,
       select: { id: true, name: true },

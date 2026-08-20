@@ -145,6 +145,7 @@ export function TicketDialog({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
 
   const [detailLoading, setDetailLoading] = useState(mode === "edit");
   const [comments, setComments] = useState<TicketComment[]>([]);
@@ -154,6 +155,11 @@ export function TicketDialog({
 
   // Description and sprint arrive after the card does; do not clobber typing.
   const descriptionTouched = useRef(false);
+  const sprintTouched = useRef(false);
+
+  useEffect(() => {
+    if (confirmingDelete) deleteCancelRef.current?.focus();
+  }, [confirmingDelete]);
 
   useEffect(() => {
     if (mode !== "edit" || !ticketId) return;
@@ -168,7 +174,7 @@ export function TicketDialog({
       }
       setComments(res.data.comments);
       setPrs(res.data.pullRequests);
-      setSprintId(res.data.sprintId ?? "");
+      if (!sprintTouched.current) setSprintId(res.data.sprintId ?? "");
       if (!descriptionTouched.current) setDescription(res.data.description ?? "");
     });
 
@@ -214,6 +220,10 @@ export function TicketDialog({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (mode === "edit" && detailLoading) {
+      setError("Wait for the saved ticket details to finish loading.");
+      return;
+    }
     const trimmed = title.trim();
     if (!trimmed) {
       setError("Title is required");
@@ -393,7 +403,12 @@ export function TicketDialog({
                 <Button size="sm" variant="danger" onClick={handleDelete} loading={saving}>
                   Delete
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setConfirmingDelete(false)}>
+                <Button
+                  ref={deleteCancelRef}
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => setConfirmingDelete(false)}
+                >
                   Cancel
                 </Button>
               </div>
@@ -419,7 +434,7 @@ export function TicketDialog({
               form="ticket-form"
               type="submit"
               loading={saving}
-              disabled={!title.trim()}
+              disabled={!title.trim() || (mode === "edit" && detailLoading)}
             >
               {mode === "create" ? "Create ticket" : "Save"}
             </Button>
@@ -535,7 +550,10 @@ export function TicketDialog({
                 label="Sprint"
                 value={sprintId}
                 disabled={readOnly || detailLoading}
-                onChange={(e) => setSprintId(e.target.value)}
+                onChange={(e) => {
+                  sprintTouched.current = true;
+                  setSprintId(e.target.value);
+                }}
               >
                 <option value="">No sprint</option>
                 {sprints.map((s) => (

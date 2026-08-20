@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Badge, Button, EmptyState, Textarea, useToast } from "@/components/ui";
+import { Badge, Button, EmptyState, Modal, Textarea, useToast } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { completeTestRun, fileBugFromFailure, recordResult } from "@/lib/actions/qa";
+import { abandonTestRun, completeTestRun, fileBugFromFailure, recordResult } from "@/lib/actions/qa";
 import {
   RUN_STATUS_LABEL,
   STATUS_FILL,
@@ -81,6 +81,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
   const [overrides, setOverrides] = useState<Record<string, Override>>({});
   /** Notes are drafts, never overwritten by a revalidation mid-typing. */
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
   const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const items = useMemo(
@@ -173,35 +174,31 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
     [activeIndex, items, locked, drafts, run.id, toast, advanceFrom],
   );
 
-  // Global shortcuts. Deliberately inert while a text field has focus, so
-  // typing "pass" into a note never records four verdicts.
+  // Verdict shortcuts require Alt so a single key can never mutate a run while
+  // someone is using another control. Navigation stays available only from
+  // non-interactive page content.
   useEffect(() => {
     function onKeyDown(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey) return;
-
       const target = e.target as HTMLElement | null;
-      if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+      const interactive = Boolean(
+        target?.closest(
+          'a,button,input,textarea,select,summary,[contenteditable="true"],[role="button"],[role="link"]',
+        ),
+      );
 
       const key = e.key.toLowerCase();
-      if (key === "j" || e.key === "ArrowDown") {
+      if (!interactive && !e.metaKey && !e.ctrlKey && !e.altKey && (key === "j" || e.key === "ArrowDown")) {
         e.preventDefault();
         move(1);
         return;
       }
-      if (key === "k" || e.key === "ArrowUp") {
+      if (!interactive && !e.metaKey && !e.ctrlKey && !e.altKey && (key === "k" || e.key === "ArrowUp")) {
         e.preventDefault();
         move(-1);
         return;
       }
 
+      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || interactive) return;
       const action = ACTIONS.find((a) => a.shortcut.toLowerCase() === key);
       if (action) {
         e.preventDefault();
@@ -294,6 +291,19 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
     });
   }
 
+  function abandon() {
+    startTransition(async () => {
+      const result = await abandonTestRun(run.id);
+      if (!result.ok) {
+        toast("Could not abandon the run", { variant: "error", description: result.error });
+        return;
+      }
+      setConfirmAbandon(false);
+      toast("Run abandoned", { variant: "success" });
+      router.refresh();
+    });
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
       <p role="status" aria-live="polite" className="sr-only">
@@ -323,15 +333,14 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
           </span>
 
           {run.status === "IN_PROGRESS" && canManage ? (
-            <Button
-              variant="primary"
-              size="sm"
-              className="ml-auto"
-              onClick={complete}
-              disabled={busyCaseId !== null}
-            >
-              Complete run
-            </Button>
+            <div className="ml-auto flex items-center gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setConfirmAbandon(true)} disabled={busyCaseId !== null}>
+                Abandon
+              </Button>
+              <Button variant="primary" size="sm" onClick={complete} disabled={busyCaseId !== null}>
+                Complete run
+              </Button>
+            </div>
           ) : null}
         </div>
 
@@ -493,7 +502,7 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
                     >
                       <span>{action.label}</span>
                       <kbd className="rounded-sm border border-border bg-surface px-1 font-mono text-[10px] font-normal text-text-2">
-                        {action.shortcut}
+                        Alt+{action.shortcut}
                       </kbd>
                     </button>
                   );
@@ -501,8 +510,9 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
               </div>
 
               <p className="mt-2.5 text-[11px] text-text-3">
-                Shortcuts: P pass, F fail, B blocked, S skip. J or arrow down for the next case,
-                K or arrow up for the previous. Keys are ignored while you are typing.
+                Shortcuts: Alt+P pass, Alt+F fail, Alt+B blocked, Alt+S skip. J or arrow down
+                selects the next case; K or arrow up selects the previous. Shortcuts never run
+                while an interactive control has focus.
               </p>
             </div>
 
@@ -558,6 +568,22 @@ export function RunExecution({ run, items: initialItems, canManage }: Props) {
           </section>
         </div>
       )}
+      {confirmAbandon ? (
+        <Modal
+          open
+          onClose={() => setConfirmAbandon(false)}
+          title="Abandon this run?"
+          description="Recorded results remain in the audit trail, but this run will not affect build quality."
+          footer={
+            <>
+              <Button onClick={() => setConfirmAbandon(false)}>Keep testing</Button>
+              <Button variant="danger" onClick={abandon}>Abandon run</Button>
+            </>
+          }
+        >
+          <p className="text-sm text-text-2">Use this for a run started against the wrong build or case set.</p>
+        </Modal>
+      ) : null}
     </div>
   );
 }

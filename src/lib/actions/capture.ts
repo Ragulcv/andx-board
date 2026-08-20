@@ -16,6 +16,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import {
   AccessError,
+  isOrgAdmin,
   requireProjectWrite,
   requireViewer,
   type Viewer,
@@ -31,6 +32,7 @@ import {
   type ParsedTicketDraft,
 } from "@/lib/ai";
 import { createTicket } from "@/lib/actions/tickets";
+import { AI_HOURLY, AUDIO_HOURLY, consumeUsageQuota } from "@/lib/usage-quota";
 import {
   IngestSource,
   IngestStatus,
@@ -183,7 +185,24 @@ async function orgAdmins(viewer: Viewer): Promise<CapturePerson[]> {
 }
 
 async function loadCaptureProjects(viewer: Viewer): Promise<CaptureProject[]> {
-  const projects = await getVisibleProjects(viewer);
+  const visible = await getVisibleProjects(viewer);
+  const writableIds = isOrgAdmin(viewer.orgRole)
+    ? null
+    : new Set(
+        (
+          await db.projectMember.findMany({
+            where: {
+              userId: viewer.id,
+              projectId: { in: visible.map((project) => project.id) },
+              role: { not: "VIEWER" },
+            },
+            select: { projectId: true },
+          })
+        ).map((row) => row.projectId),
+      );
+  const projects = writableIds
+    ? visible.filter((project) => writableIds.has(project.id))
+    : visible;
   if (projects.length === 0) return [];
 
   const [memberRows, admins] = await Promise.all([
@@ -262,6 +281,9 @@ export async function submitCapture(input: z.input<typeof submitSchema>) {
   return guard<CaptureSubmission>(async () => {
     const parsed = submitSchema.parse(input);
     const viewer = await requireViewer();
+    if (hasLlm()) {
+      await consumeUsageQuota(`ai:${viewer.orgId}:${viewer.id}`, AI_HOURLY);
+    }
 
     // The raw message is recorded before parsing so a crashed or slow LLM call
     // still leaves a trace the user can see in their history.
@@ -331,11 +353,12 @@ const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
  */
 export async function transcribeAudio(formData: FormData) {
   return guard<{ text: string }>(async () => {
-    await requireViewer();
+    const viewer = await requireViewer();
 
     if (!hasTranscription()) {
       throw new AccessError("Voice transcription is not configured");
     }
+    await consumeUsageQuota(`audio:${viewer.orgId}:${viewer.id}`, AUDIO_HOURLY);
 
     const file = formData.get("audio");
     if (!(file instanceof Blob)) throw new AccessError("No audio was received");
@@ -360,10 +383,40 @@ export async function transcribeAudio(formData: FormData) {
 async function ownMessage(messageId: string, viewer: Viewer) {
   const message = await db.ingestMessage.findFirst({
     where: { id: messageId, orgId: viewer.orgId, authorId: viewer.id },
-    select: { id: true, status: true, parsed: true, ticketId: true },
+    select: { id: true, status: true, parsed: true, ticketId: true, updatedAt: true },
   });
   if (!message) throw new AccessError("Capture not found");
   return message;
+}
+
+/** Atomically reserve a parsed message for one confirmation request. */
+async function claimMessage(messageId: string, viewer: Viewer) {
+  const claimed = await db.ingestMessage.updateMany({
+    where: {
+      id: messageId,
+      orgId: viewer.orgId,
+      authorId: viewer.id,
+      status: IngestStatus.PARSED,
+    },
+    data: { status: IngestStatus.CONFIRMING, error: null },
+  });
+  if (claimed.count === 1) return;
+
+  const current = await ownMessage(messageId, viewer);
+  if (current.status === IngestStatus.CONFIRMED) {
+    throw new AccessError("That capture has already been filed");
+  }
+  if (current.status === IngestStatus.CONFIRMING) {
+    throw new AccessError("That capture is already being filed");
+  }
+  throw new AccessError("Only a parsed capture can be filed");
+}
+
+async function releaseMessage(messageId: string, error: string) {
+  await db.ingestMessage.updateMany({
+    where: { id: messageId, status: IngestStatus.CONFIRMING, ticketId: null },
+    data: { status: IngestStatus.PARSED, error: error.slice(0, 500) },
+  });
 }
 
 const overridesSchema = z.object({
@@ -387,10 +440,6 @@ export async function confirmCapture(input: z.input<typeof confirmSchema>) {
     const parsed = confirmSchema.parse(input);
     const viewer = await requireViewer();
     const message = await ownMessage(parsed.messageId, viewer);
-
-    if (message.status === IngestStatus.CONFIRMED) {
-      throw new AccessError("That capture has already been filed");
-    }
 
     const draftResult = draftShape.safeParse(message.parsed);
     if (!draftResult.success) throw new AccessError("That draft is no longer readable");
@@ -417,6 +466,8 @@ export async function confirmCapture(input: z.input<typeof confirmSchema>) {
 
     const type = overrides.type ?? draft.type;
 
+    await claimMessage(message.id, viewer);
+
     const created = await createTicket({
       projectId,
       title: overrides.title ?? draft.title,
@@ -430,7 +481,10 @@ export async function confirmCapture(input: z.input<typeof confirmSchema>) {
       dueDate: overrides.dueDate ?? null,
     });
 
-    if (!created.ok) throw new AccessError(created.error);
+    if (!created.ok) {
+      await releaseMessage(message.id, created.error);
+      throw new AccessError(created.error);
+    }
 
     await db.ingestMessage.update({
       where: { id: message.id },
@@ -452,7 +506,7 @@ export async function rejectCapture(messageId: string) {
     const viewer = await requireViewer();
     const message = await ownMessage(id, viewer);
 
-    if (message.status === IngestStatus.CONFIRMED) {
+    if (message.status === IngestStatus.CONFIRMED || message.status === IngestStatus.CONFIRMING) {
       throw new AccessError("That capture has already been filed");
     }
 
@@ -485,6 +539,9 @@ export async function submitMeetingNotes(input: z.input<typeof notesSchema>) {
   return guard<MeetingExtraction>(async () => {
     const parsed = notesSchema.parse(input);
     const viewer = await requireViewer();
+    if (hasLlm()) {
+      await consumeUsageQuota(`ai:${viewer.orgId}:${viewer.id}`, AI_HOURLY);
+    }
 
     // A project scope is optional, but if one is named it has to be writable.
     if (parsed.projectId) await requireProjectWrite(parsed.projectId, viewer);
@@ -594,6 +651,8 @@ export async function confirmMeetingActions(input: z.input<typeof confirmActions
       writable.add(projectId);
     }
 
+    await claimMessage(message.id, viewer);
+
     const created: { id: string; key: string }[] = [];
     const failed: string[] = [];
 
@@ -624,6 +683,8 @@ export async function confirmMeetingActions(input: z.input<typeof confirmActions
           ticketId: created[0].id,
         },
       });
+    } else {
+      await releaseMessage(message.id, "No meeting actions could be filed");
     }
 
     revalidatePath("/capture");

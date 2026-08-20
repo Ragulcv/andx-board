@@ -10,7 +10,12 @@ import {
   requireProjectAccess,
 } from "@/lib/access";
 import { buildTree } from "@/lib/projects";
-import { ColumnCategory, Severity, TestStatus } from "@/generated/prisma";
+import { isPastDueDate, startOfLocalDay } from "@/lib/dates";
+import { ColumnCategory, ProjectRole, Severity, TestStatus } from "@/generated/prisma";
+
+const DAY_MS = 24 * 60 * 60 * 1_000;
+export const STALE_AFTER_DAYS = 7;
+export const DUE_SOON_DAYS = 3;
 
 /** Projects the viewer may see, assembled into a tree with progress roll-ups. */
 export async function getProjectTree(viewer: Viewer) {
@@ -44,7 +49,7 @@ export async function getProjectTree(viewer: Viewer) {
 
   const overdue = await db.ticket.groupBy({
     by: ["projectId"],
-    where: { projectId: { in: ids }, closedAt: null, dueDate: { lt: new Date() } },
+    where: { projectId: { in: ids }, closedAt: null, dueDate: { lt: startOfLocalDay() } },
     _count: { _all: true },
   });
   const overdueByProject = new Map(overdue.map((g) => [g.projectId, g._count._all]));
@@ -157,7 +162,7 @@ export async function getBoard(projectId: string, viewer: Viewer) {
       },
     }),
     db.sprint.findMany({
-      where: { projectId, status: { not: "COMPLETED" } },
+      where: { projectId, status: { in: ["PLANNED", "ACTIVE"] } },
       orderBy: { startDate: "desc" },
       select: { id: true, name: true, status: true, startDate: true, endDate: true },
     }),
@@ -218,6 +223,234 @@ export async function getMyWork(viewer: Viewer) {
 }
 
 /**
+ * The delivery pulse: active/planned sprints plus the small set of open work
+ * that needs a human decision. It is deliberately a triage view, not another
+ * board — healthy tickets stay on their project board and out of this list.
+ */
+export async function getDeliveryPulse(viewer: Viewer) {
+  const scope = await projectScope(viewer);
+  const now = new Date();
+  const overdueBefore = startOfLocalDay(now);
+  const staleBefore = new Date(now.getTime() - STALE_AFTER_DAYS * DAY_MS);
+  const dueSoonAt = new Date(now.getTime() + DUE_SOON_DAYS * DAY_MS);
+  const projectWhere = { ...scope, archived: false };
+
+  const unassignedFocus = {
+    assigneeId: null,
+    OR: [
+      { sprint: { status: "ACTIVE" as const } },
+      {
+        column: {
+          category: {
+            in: [
+              ColumnCategory.IN_PROGRESS,
+              ColumnCategory.BLOCKED,
+              ColumnCategory.IN_REVIEW,
+            ],
+          },
+        },
+      },
+    ],
+  };
+  const attentionOr = [
+    { dueDate: { lt: overdueBefore } },
+    { dueDate: { gte: overdueBefore, lte: dueSoonAt } },
+    { lastActivityAt: { lt: staleBefore } },
+    { column: { category: ColumnCategory.BLOCKED } },
+    unassignedFocus,
+  ];
+  const sprintSelect = {
+    id: true,
+    name: true,
+    goal: true,
+    review: true,
+    completedAt: true,
+    completedTotal: true,
+    completedDone: true,
+    completedOverdue: true,
+    completedUnassigned: true,
+    completedBlocked: true,
+    status: true,
+    startDate: true,
+    endDate: true,
+    project: { select: { id: true, name: true, key: true, color: true } },
+    tickets: {
+      take: 500,
+      select: {
+        closedAt: true,
+        dueDate: true,
+        assigneeId: true,
+        column: { select: { category: true } },
+      },
+    },
+  } as const;
+
+  const [projects, sprints, completedSprints, attention, counts] = await Promise.all([
+    db.project.findMany({
+      where: projectWhere,
+      orderBy: [{ depth: "asc" }, { name: "asc" }],
+      take: 500,
+      select: { id: true, name: true, key: true, color: true, depth: true },
+    }),
+    db.sprint.findMany({
+      where: { project: projectWhere, status: { in: ["PLANNED", "ACTIVE"] } },
+      orderBy: [{ endDate: "asc" }, { startDate: "asc" }],
+      take: 200,
+      select: sprintSelect,
+    }),
+    db.sprint.findMany({
+      where: { project: projectWhere, status: "COMPLETED" },
+      orderBy: [{ completedAt: "desc" }, { endDate: "desc" }],
+      take: 12,
+      select: sprintSelect,
+    }),
+    db.ticket.findMany({
+      where: { project: projectWhere, closedAt: null, OR: attentionOr },
+      orderBy: [
+        { dueDate: { sort: "asc", nulls: "last" } },
+        { lastActivityAt: "asc" },
+      ],
+      take: 200,
+      select: {
+        id: true,
+        key: true,
+        title: true,
+        priority: true,
+        severity: true,
+        dueDate: true,
+        lastActivityAt: true,
+        assigneeId: true,
+        project: { select: { id: true, name: true, key: true, color: true } },
+        column: { select: { name: true, category: true } },
+        sprint: { select: { id: true, name: true, status: true } },
+        assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+      },
+    }),
+    Promise.all([
+      db.sprint.count({ where: { project: projectWhere, status: "ACTIVE" } }),
+      db.ticket.count({
+        where: { project: projectWhere, closedAt: null, dueDate: { lt: overdueBefore } },
+      }),
+      db.ticket.count({
+        where: { project: projectWhere, closedAt: null, lastActivityAt: { lt: staleBefore } },
+      }),
+      db.ticket.count({
+        where: { project: projectWhere, closedAt: null, OR: attentionOr },
+      }),
+    ]),
+  ]);
+
+  const admin = isOrgAdmin(viewer.orgRole);
+  const leadRows = admin
+    ? []
+    : await db.projectMember.findMany({
+        where: {
+          userId: viewer.id,
+          projectId: { in: projects.map((project) => project.id) },
+          role: ProjectRole.LEAD,
+        },
+        select: { projectId: true },
+      });
+  const leadOf = new Set(leadRows.map((row) => row.projectId));
+  const canManage = (projectId: string) => admin || leadOf.has(projectId);
+
+  const sprintRows = [...sprints, ...completedSprints]
+    .map((sprint) => {
+      const liveTotal = sprint.tickets.length;
+      const liveDone = sprint.tickets.filter((ticket) => ticket.closedAt !== null).length;
+      const liveOverdue = sprint.tickets.filter(
+        (ticket) => ticket.closedAt === null && ticket.dueDate && isPastDueDate(ticket.dueDate, now),
+      ).length;
+      const liveUnassigned = sprint.tickets.filter(
+        (ticket) => ticket.closedAt === null && ticket.assigneeId === null,
+      ).length;
+      const liveBlocked = sprint.tickets.filter(
+        (ticket) => ticket.closedAt === null && ticket.column.category === ColumnCategory.BLOCKED,
+      ).length;
+      const historical = sprint.status === "COMPLETED";
+      const total = historical ? (sprint.completedTotal ?? liveTotal) : liveTotal;
+      const done = historical ? (sprint.completedDone ?? liveDone) : liveDone;
+      const overdue = historical ? (sprint.completedOverdue ?? liveOverdue) : liveOverdue;
+      const unassigned = historical ? (sprint.completedUnassigned ?? liveUnassigned) : liveUnassigned;
+      const blocked = historical ? (sprint.completedBlocked ?? liveBlocked) : liveBlocked;
+
+      return {
+        id: sprint.id,
+        name: sprint.name,
+        goal: sprint.goal,
+        review: sprint.review,
+        status: sprint.status,
+        startDate: sprint.startDate,
+        endDate: sprint.endDate,
+        project: sprint.project,
+        total,
+        done,
+        overdue,
+        unassigned,
+        blocked,
+        percentDone: total > 0 ? Math.round((done / total) * 100) : 0,
+        daysLeft: Math.ceil((sprint.endDate.getTime() - now.getTime()) / DAY_MS),
+        canManage: canManage(sprint.project.id),
+      };
+    })
+    .sort((a, b) => {
+      const rank = { ACTIVE: 0, PLANNED: 1, COMPLETED: 2, CANCELLED: 3 } as const;
+      if (a.status !== b.status) return rank[a.status] - rank[b.status];
+      if (a.status === "COMPLETED") return b.endDate.getTime() - a.endDate.getTime();
+      return a.endDate.getTime() - b.endDate.getTime();
+    });
+
+  const attentionRows = attention
+    .map((ticket) => {
+      const staleDays = Math.max(
+        0,
+        Math.floor((now.getTime() - ticket.lastActivityAt.getTime()) / DAY_MS),
+      );
+      const reasons: Array<"OVERDUE" | "DUE_SOON" | "STALE" | "BLOCKED" | "UNASSIGNED"> = [];
+      if (ticket.dueDate && isPastDueDate(ticket.dueDate, now)) reasons.push("OVERDUE");
+      else if (ticket.dueDate && ticket.dueDate <= dueSoonAt) reasons.push("DUE_SOON");
+      if (ticket.lastActivityAt < staleBefore) reasons.push("STALE");
+      if (ticket.column.category === ColumnCategory.BLOCKED) reasons.push("BLOCKED");
+      if (
+        ticket.assigneeId === null &&
+        (ticket.sprint?.status === "ACTIVE" ||
+          ([
+            ColumnCategory.IN_PROGRESS,
+            ColumnCategory.BLOCKED,
+            ColumnCategory.IN_REVIEW,
+          ] as ColumnCategory[]).includes(ticket.column.category))
+      ) {
+        reasons.push("UNASSIGNED");
+      }
+
+      const urgency =
+        (reasons.includes("BLOCKED") ? 50 : 0) +
+        (reasons.includes("OVERDUE") ? 40 : 0) +
+        (reasons.includes("UNASSIGNED") ? 20 : 0) +
+        (reasons.includes("STALE") ? 10 + staleDays : 0) +
+        (reasons.includes("DUE_SOON") ? 5 : 0);
+
+      return { ...ticket, staleDays, reasons, urgency };
+    })
+    .sort((a, b) => b.urgency - a.urgency || a.key.localeCompare(b.key));
+
+  return {
+    generatedAt: now,
+    stats: {
+      activeSprints: counts[0],
+      overdue: counts[1],
+      stale: counts[2],
+      needsAttention: counts[3],
+    },
+    sprints: sprintRows,
+    attention: attentionRows,
+    manageableProjects: projects
+      .filter((project) => canManage(project.id))
+      .map((project) => ({ ...project, canManage: true as const })),
+  };
+}
+
+/**
  * Build-quality score for a project: the headline QA number.
  *
  * Two halves, each 0-100, averaged:
@@ -240,12 +473,8 @@ export async function getBuildQuality(projectId: string, viewer: Viewer) {
   await requireProjectAccess(projectId, viewer);
 
   const latestRun = await db.testRun.findFirst({
-    where: { projectId },
-    // Ordered by when the run STARTED, not when it completed. Postgres sorts
-    // NULLs first on DESC, so ordering by completedAt let any unfinished run
-    // outrank every finished one and pin the score indefinitely — the board
-    // would stop reflecting new results the moment someone abandoned a run.
-    orderBy: [{ startedAt: "desc" }],
+    where: { projectId, status: "COMPLETED" },
+    orderBy: [{ completedAt: "desc" }, { startedAt: "desc" }],
     select: {
       id: true,
       name: true,
@@ -349,7 +578,7 @@ export async function getProjectStats(projectId: string, viewer: Viewer) {
       _count: { _all: true },
     }),
     db.ticket.count({
-      where: { projectId, closedAt: null, dueDate: { lt: new Date() } },
+      where: { projectId, closedAt: null, dueDate: { lt: startOfLocalDay() } },
     }),
     db.ticket.count({ where: { projectId } }),
   ]);

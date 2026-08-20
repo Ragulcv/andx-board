@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
+import type { Metadata } from "next";
 import { formatDistanceToNow } from "date-fns";
 import { getViewer, isOrgAdmin } from "@/lib/access";
 import { db } from "@/lib/db";
@@ -6,6 +8,8 @@ import { getVisibleProjects } from "@/lib/queries";
 import { getContextCompliance } from "@/lib/actions/context";
 import { Avatar, Badge, EmptyState } from "@/components/ui";
 import { ContextSubmitForm } from "./submit-form";
+
+export const metadata: Metadata = { title: "Project context — AndX Board" };
 
 export default async function ContextPage() {
   const viewer = await getViewer();
@@ -24,7 +28,23 @@ export default async function ContextPage() {
 
   const mine = compliance.filter((r) => r.userId === viewer.id);
   const others = compliance.filter((r) => r.userId !== viewer.id);
+  const eligibleProjectIds = new Set(mine.map((row) => row.projectId));
   const overdueCount = compliance.filter((r) => r.overdue).length;
+  const history = await db.contextSubmission.findMany({
+    where: {
+      projectId: { in: projects.map((project) => project.id) },
+      ...(isOrgAdmin(viewer.orgRole) ? {} : { userId: viewer.id }),
+    },
+    orderBy: { submittedAt: "desc" },
+    take: 20,
+    select: {
+      id: true,
+      submittedAt: true,
+      previousId: true,
+      project: { select: { name: true, color: true } },
+      user: { select: { name: true, email: true } },
+    },
+  });
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-8 lg:px-8">
@@ -65,7 +85,9 @@ export default async function ContextPage() {
           </ul>
 
           <ContextSubmitForm
-            projects={projects.map((p) => ({ id: p.id, name: p.name }))}
+            projects={projects
+              .filter((project) => eligibleProjectIds.has(project.id))
+              .map((p) => ({ id: p.id, name: p.name }))}
           />
         </section>
       ) : (
@@ -109,6 +131,37 @@ export default async function ContextPage() {
           </ul>
         </section>
       ) : null}
+
+      <section className="mt-8" aria-labelledby="context-history">
+        <h2 id="context-history" className="mb-3 text-sm font-medium text-text-2">
+          Recent submissions
+        </h2>
+        {history.length === 0 ? (
+          <p className="rounded-lg border border-dashed border-border p-5 text-center text-sm text-text-3">
+            Submitted context snapshots will appear here.
+          </p>
+        ) : (
+          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+            {history.map((item) => (
+              <li key={item.id}>
+                <Link
+                  href={`/context/${item.id}`}
+                  className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
+                >
+                  <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: item.project.color }} aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{item.project.name}</span>
+                    <span className="block truncate text-[11px] text-text-3">
+                      {item.user.name ?? item.user.email} · {formatDistanceToNow(item.submittedAt, { addSuffix: true })}
+                    </span>
+                  </span>
+                  <Badge variant="neutral" size="sm">{item.previousId ? "Compare" : "First"}</Badge>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

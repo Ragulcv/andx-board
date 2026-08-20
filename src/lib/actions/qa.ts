@@ -22,7 +22,7 @@ import {
   requireViewer,
 } from "@/lib/access";
 import { logActivity } from "@/lib/activity";
-import { createTicket } from "@/lib/actions/tickets";
+import { nextTicketKey } from "@/lib/projects";
 import {
   Priority,
   Severity,
@@ -285,52 +285,55 @@ export async function recordResult(input: z.input<typeof recordSchema>) {
   return guard(async () => {
     const parsed = recordSchema.parse(input);
     const { viewer, run } = await runForWrite(parsed.testRunId);
-
-    // A closed run is the record of a build that already shipped; editing it
-    // would rewrite that build's quality score after the fact.
-    if (run.status !== TestRunStatus.IN_PROGRESS) {
-      throw new QaError("This run is closed");
-    }
-
-    // The case must belong to the run's project, not merely exist.
-    const testCase = await db.testCase.findFirst({
-      where: { id: parsed.testCaseId, projectId: run.projectId },
-      select: { id: true, title: true },
-    });
-    if (!testCase) throw new AccessError("Test case not found");
-
-    const executedAt = parsed.status === TestStatus.UNTESTED ? null : new Date();
-
-    const result = await db.testResult.upsert({
-      where: {
-        testRunId_testCaseId: { testRunId: run.id, testCaseId: testCase.id },
-      },
-      create: {
-        testRunId: run.id,
-        testCaseId: testCase.id,
-        status: parsed.status,
-        notes: parsed.notes ?? null,
-        executedById: viewer.id,
-        executedAt,
-      },
-      update: {
-        status: parsed.status,
-        ...(parsed.notes !== undefined && { notes: parsed.notes }),
-        executedById: viewer.id,
-        executedAt,
-      },
-      select: { id: true, status: true, notes: true, executedAt: true, bugTicketId: true },
-    });
-
-    if (parsed.status === TestStatus.PASS || parsed.status === TestStatus.FAIL) {
-      await logActivity({
-        orgId: viewer.orgId,
-        actorId: viewer.id,
-        projectId: run.projectId,
-        verb: parsed.status === TestStatus.PASS ? "test.passed" : "test.failed",
-        meta: { runId: run.id, testCaseId: testCase.id, title: testCase.title },
+    const result = await db.$transaction(async (tx) => {
+      // Results and completion take the same transaction lock. A write that
+      // began before completion cannot land after the run becomes immutable.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`qa-run:${run.id}`}))`;
+      const currentRun = await tx.testRun.findUnique({
+        where: { id: run.id },
+        select: { status: true },
       });
-    }
+      if (currentRun?.status !== TestRunStatus.IN_PROGRESS) {
+        throw new QaError("This run is closed");
+      }
+
+      // Update-only is deliberate: the case set was snapshotted when the run
+      // began and cannot be enlarged with an arbitrary same-project case.
+      const existing = await tx.testResult.findUnique({
+        where: { testRunId_testCaseId: { testRunId: run.id, testCaseId: parsed.testCaseId } },
+        select: { id: true, testCase: { select: { id: true, title: true } } },
+      });
+      if (!existing) throw new AccessError("Result not found", { notFound: true });
+
+      const updated = await tx.testResult.update({
+        where: { id: existing.id },
+        data: {
+          status: parsed.status,
+          ...(parsed.notes !== undefined && { notes: parsed.notes }),
+          executedById: viewer.id,
+          executedAt: parsed.status === TestStatus.UNTESTED ? null : new Date(),
+        },
+        select: { id: true, status: true, notes: true, executedAt: true, bugTicketId: true },
+      });
+
+      if (parsed.status === TestStatus.PASS || parsed.status === TestStatus.FAIL) {
+        await logActivity(
+          {
+            orgId: viewer.orgId,
+            actorId: viewer.id,
+            projectId: run.projectId,
+            verb: parsed.status === TestStatus.PASS ? "test.passed" : "test.failed",
+            meta: {
+              runId: run.id,
+              testCaseId: existing.testCase.id,
+              title: existing.testCase.title,
+            },
+          },
+          tx,
+        );
+      }
+      return updated;
+    });
 
     revalidateProject(run.projectId);
     revalidatePath(`/qa/run/${run.id}`);
@@ -363,72 +366,87 @@ const TRIAGE_PRIORITY: Record<Severity, Priority> = {
 export async function fileBugFromFailure(input: z.input<typeof fileBugSchema>) {
   return guard(async () => {
     const parsed = fileBugSchema.parse(input);
-    const { run } = await runForWrite(parsed.testRunId);
+    const { viewer, run } = await runForWrite(parsed.testRunId);
 
-    const result = await db.testResult.findFirst({
-      where: {
-        testRunId: run.id,
-        testCaseId: parsed.testCaseId,
-        testCase: { projectId: run.projectId },
-      },
-      select: {
-        id: true,
-        status: true,
-        notes: true,
-        bugTicketId: true,
-        bugTicket: { select: { id: true, key: true } },
-        testCase: {
-          select: {
-            title: true,
-            preconditions: true,
-            steps: true,
-            expectedResult: true,
-            severity: true,
+    const created = await db.$transaction(async (tx) => {
+      const resultId = `${run.id}:${parsed.testCaseId}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`qa-bug:${resultId}`}))`;
+      const result = await tx.testResult.findUnique({
+        where: { testRunId_testCaseId: { testRunId: run.id, testCaseId: parsed.testCaseId } },
+        select: {
+          id: true,
+          status: true,
+          notes: true,
+          bugTicket: { select: { id: true, key: true } },
+          testCase: {
+            select: {
+              title: true,
+              preconditions: true,
+              steps: true,
+              expectedResult: true,
+              severity: true,
+            },
           },
         },
-      },
-    });
-    if (!result) throw new AccessError("Result not found");
+      });
+      if (!result) throw new AccessError("Result not found", { notFound: true });
+      if (result.bugTicket) {
+        return { ticketId: result.bugTicket.id, key: result.bugTicket.key, created: false };
+      }
+      if (result.status !== TestStatus.FAIL && result.status !== TestStatus.BLOCKED) {
+        throw new QaError("Only a failed or blocked case can raise a bug");
+      }
 
-    // Idempotent: a double-click, or two testers on the same failure, must not
-    // produce two bugs for one result.
-    if (result.bugTicket) {
-      return { ticketId: result.bugTicket.id, key: result.bugTicket.key, created: false };
-    }
-
-    if (result.status !== TestStatus.FAIL && result.status !== TestStatus.BLOCKED) {
-      throw new QaError("Only a failed or blocked case can raise a bug");
-    }
-
-    const severity = parsed.severity ?? result.testCase.severity;
-    const title = parsed.title || `${result.testCase.title} fails`;
-
-    const created = await createTicket({
-      projectId: run.projectId,
-      title,
-      description: bugDescription({
-        runName: run.name,
-        buildLabel: run.buildLabel,
-        caseTitle: result.testCase.title,
-        preconditions: result.testCase.preconditions,
-        steps: result.testCase.steps,
-        expectedResult: result.testCase.expectedResult,
-        notes: result.notes,
-      }),
-      type: TicketType.BUG,
-      severity,
-      priority: TRIAGE_PRIORITY[severity],
-    });
-    if (!created.ok) throw new QaError(created.error);
-
-    await db.testResult.update({
-      where: { id: result.id },
-      data: { bugTicketId: created.data.id },
+      const severity = parsed.severity ?? result.testCase.severity;
+      const title = parsed.title || `${result.testCase.title} fails`;
+      const column = await tx.column.findFirstOrThrow({
+        where: { projectId: run.projectId },
+        orderBy: { order: "asc" },
+        select: { id: true },
+      });
+      const key = await nextTicketKey(tx, run.projectId);
+      const top = await tx.ticket.aggregate({ where: { columnId: column.id }, _min: { order: true } });
+      const ticket = await tx.ticket.create({
+        data: {
+          key,
+          projectId: run.projectId,
+          columnId: column.id,
+          title,
+          description: bugDescription({
+            runName: run.name,
+            buildLabel: run.buildLabel,
+            caseTitle: result.testCase.title,
+            preconditions: result.testCase.preconditions,
+            steps: result.testCase.steps,
+            expectedResult: result.testCase.expectedResult,
+            notes: result.notes,
+          }),
+          type: TicketType.BUG,
+          severity,
+          priority: TRIAGE_PRIORITY[severity],
+          reporterId: viewer.id,
+          order: (top._min.order ?? 0) - 1,
+        },
+        select: { id: true, key: true },
+      });
+      await tx.testResult.update({ where: { id: result.id }, data: { bugTicketId: ticket.id } });
+      await logActivity(
+        {
+          orgId: viewer.orgId,
+          actorId: viewer.id,
+          projectId: run.projectId,
+          ticketId: ticket.id,
+          verb: "ticket.created",
+          meta: { key, title },
+        },
+        tx,
+      );
+      return { ticketId: ticket.id, key: ticket.key, created: true };
     });
 
     revalidateProject(run.projectId);
     revalidatePath(`/qa/run/${run.id}`);
-    return { ticketId: created.data.id, key: created.data.key, created: true };
+    return created;
   });
 }
 
@@ -475,18 +493,41 @@ export async function completeTestRun(testRunId: string) {
     const id = z.string().min(1).parse(testRunId);
     const { run } = await runForWrite(id);
 
-    if (run.status === TestRunStatus.COMPLETED) {
-      throw new QaError("This run is already complete");
-    }
-
-    // No activity row here: `logActivity` only accepts the verbs the feed knows
-    // how to render, and a run completion has none — the run row itself is the
-    // record, and every individual result was already logged.
-    await db.testRun.update({
-      where: { id: run.id },
-      data: { status: TestRunStatus.COMPLETED, completedAt: new Date() },
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`qa-run:${run.id}`}))`;
+      const current = await tx.testRun.findUnique({
+        where: { id: run.id },
+        select: { status: true, _count: { select: { results: { where: { status: TestStatus.UNTESTED } } } } },
+      });
+      if (current?.status !== TestRunStatus.IN_PROGRESS) {
+        throw new QaError("Only an in-progress run can be completed");
+      }
+      if (current._count.results > 0) {
+        throw new QaError(`Record every case before completing the run (${current._count.results} untested)`);
+      }
+      await tx.testRun.update({
+        where: { id: run.id },
+        data: { status: TestRunStatus.COMPLETED, completedAt: new Date() },
+      });
     });
 
+    revalidateProject(run.projectId);
+    revalidatePath(`/qa/run/${run.id}`);
+  });
+}
+
+export async function abandonTestRun(testRunId: string) {
+  return guard(async () => {
+    const id = z.string().min(1).parse(testRunId);
+    const { run } = await runForWrite(id);
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`qa-run:${run.id}`}))`;
+      const changed = await tx.testRun.updateMany({
+        where: { id: run.id, status: TestRunStatus.IN_PROGRESS },
+        data: { status: TestRunStatus.ABANDONED },
+      });
+      if (changed.count !== 1) throw new QaError("Only an in-progress run can be abandoned");
+    });
     revalidateProject(run.projectId);
     revalidatePath(`/qa/run/${run.id}`);
   });

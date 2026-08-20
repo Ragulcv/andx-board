@@ -61,8 +61,9 @@ export async function createProject(input: z.input<typeof createSchema>) {
       const { access } = await requireProjectManage(parsed.parentId, viewer);
       const parent = await db.project.findUniqueOrThrow({
         where: { id: access.projectId },
-        select: { path: true, depth: true },
+        select: { path: true, depth: true, archived: true },
       });
+      if (parent.archived) throw new AccessError("Restore the parent before adding a sub-project");
       if (parent.depth + 1 > MAX_DEPTH) {
         throw new AccessError(`Projects cannot nest deeper than ${MAX_DEPTH} levels`);
       }
@@ -162,17 +163,47 @@ export async function setProjectArchived(projectId: string, archived: boolean) {
       select: { path: true },
     });
 
-    await db.project.updateMany({
-      where: { orgId: viewer.orgId, path: { startsWith: project.path } },
-      data: { archived },
-    });
+    await db.$transaction(async (tx) => {
+      if (archived) {
+        await tx.project.update({
+          where: { id: projectId },
+          data: { archived: true, archivedByAncestor: false },
+        });
+        await tx.project.updateMany({
+          where: {
+            orgId: viewer.orgId,
+            path: { startsWith: project.path },
+            id: { not: projectId },
+            archived: false,
+          },
+          data: { archived: true, archivedByAncestor: true },
+        });
+      } else {
+        await tx.project.update({
+          where: { id: projectId },
+          data: { archived: false, archivedByAncestor: false },
+        });
+        await tx.project.updateMany({
+          where: {
+            orgId: viewer.orgId,
+            path: { startsWith: project.path },
+            id: { not: projectId },
+            archivedByAncestor: true,
+          },
+          data: { archived: false, archivedByAncestor: false },
+        });
+      }
 
-    await logActivity({
-      orgId: viewer.orgId,
-      actorId: viewer.id,
-      projectId,
-      verb: "project.archived",
-      meta: { archived },
+      await logActivity(
+        {
+          orgId: viewer.orgId,
+          actorId: viewer.id,
+          projectId,
+          verb: "project.archived",
+          meta: { archived },
+        },
+        tx,
+      );
     });
 
     revalidatePath("/");

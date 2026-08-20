@@ -75,15 +75,15 @@ export default async function QaHomePage() {
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {cards.map(({ project, quality, caseCount }) => (
-            <li key={project.id}>
+            <li key={project.id} className="min-w-0">
               <Link
                 href={`/qa/${project.id}`}
-                className="flex h-full gap-4 rounded-lg border border-border bg-surface p-4 transition-colors hover:border-border-strong"
+                className="flex h-full min-w-0 gap-3 rounded-lg border border-border bg-surface p-3 transition-colors hover:border-border-strong sm:gap-4 sm:p-4"
               >
                 <ScoreHero score={quality.score} size="md" className="shrink-0" />
 
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 items-center gap-2">
                     <span
                       className="size-2 shrink-0 rounded-full"
                       style={{ backgroundColor: project.color }}
@@ -119,7 +119,7 @@ export default async function QaHomePage() {
 
                   <div className="mt-3 border-t border-border pt-2.5">
                     {quality.latestRun ? (
-                      <div className="flex items-center gap-2">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
                         <Badge
                           variant={runStatusVariant(quality.latestRun.status as RunStatusValue)}
                           size="sm"

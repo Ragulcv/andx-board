@@ -78,6 +78,7 @@ function TreeItem({ node }: { node: TreeNode }) {
 
         <Link
           href={`/p/${node.id}`}
+          aria-current={active ? "page" : undefined}
           className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-sm"
         >
           <span

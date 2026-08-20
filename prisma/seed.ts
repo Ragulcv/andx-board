@@ -752,15 +752,12 @@ async function reset(): Promise<void> {
   await db.invite.deleteMany({ where: { orgId } });
   await db.membership.deleteMany({ where: { orgId } });
 
-  const emails = USERS.map((u) => u.email);
-  const userFilter = { userId: { in: (await db.user.findMany({ where: { email: { in: emails } }, select: { id: true } })).map((u) => u.id) } };
-  await db.notification.deleteMany({ where: userFilter });
-  await db.onboardingProgress.deleteMany({ where: userFilter });
-  await db.passwordResetToken.deleteMany({ where: userFilter });
-  await db.user.deleteMany({ where: { email: { in: emails } } });
+  // User accounts are deliberately retained. A seeded person may also belong
+  // to another tenant, so deleting by a familiar email would cascade unrelated
+  // memberships, tickets, notifications and credentials outside this org.
   await db.org.delete({ where: { id: orgId } });
 
-  console.log("reset: removed the existing AndX org and its seeded users");
+  console.log("reset: removed the existing AndX org; user accounts were preserved");
 }
 
 // ---------------------------------------------------------------------------
@@ -768,6 +765,9 @@ async function reset(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("The sample-data seed is disabled in production. Provision accounts through invites.");
+  }
   if (process.argv.includes("--reset")) await reset();
 
   // --- Org ------------------------------------------------------------------
@@ -778,8 +778,8 @@ async function main(): Promise<void> {
   });
 
   // --- Users and org memberships -------------------------------------------
-  // Re-running resets seeded passwords on purpose: SEED_ADMIN_PASSWORD is the one
-  // knob a developer has for getting back into a local environment.
+  // The bootstrap password is used only when a local user is first created.
+  // Ordinary reruns must never undo a password rotation.
   const userIds = new Map<string, string>();
   for (const spec of USERS) {
     const passwordHash = await hash(SEED_PASSWORD, BCRYPT_COST);
@@ -788,7 +788,6 @@ async function main(): Promise<void> {
       update: {
         name: spec.name,
         username: spec.username,
-        passwordHash,
         onboardedAt: spec.onboarded ? NOW : null,
       },
       create: {
@@ -1246,7 +1245,7 @@ async function main(): Promise<void> {
       ? "  Password: the value of SEED_ADMIN_PASSWORD in your environment"
       : '  Password: "changeme123" (set SEED_ADMIN_PASSWORD to override)',
   );
-  console.log("  Every seeded account shares that password.");
+  console.log("  The password is applied only to newly created local seed accounts.");
   console.log("");
 }
 

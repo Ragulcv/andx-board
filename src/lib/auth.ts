@@ -6,6 +6,10 @@ import { authConfig } from "@/lib/auth.config";
 import { db } from "@/lib/db";
 import { clearRateLimit, clientIp, hitRateLimit } from "@/lib/rate-limit";
 
+if (process.env.NODE_ENV === "production" && !process.env.AUTH_SECRET) {
+  throw new Error("AUTH_SECRET is required in production");
+}
+
 const credentialsSchema = z.object({
   identifier: z.string().min(1),
   password: z.string().min(1),
@@ -20,6 +24,11 @@ const credentialsSchema = z.object({
  * worth — this is a brake, not a wall.
  */
 const LOGIN_LIMIT = { limit: 5, windowMs: 15 * 60 * 1000 } as const;
+
+// Comparing against a real cost-12 hash even when an identifier is unknown
+// keeps account existence out of the endpoint's response time.
+const DUMMY_PASSWORD_HASH =
+  "$2b$12$O6ARMfUrwkneHu40lSD9XOgunr8MxUCFO1NvFgKhrai2O3od50TpK";
 
 /**
  * How long a stamped JWT is trusted before its `tokenVersion` is re-checked.
@@ -107,10 +116,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
             OR: [{ email: identifier }, { username: identifier }],
           },
         });
-        if (!user?.passwordHash) return null;
-
-        const ok = await bcrypt.compare(password, user.passwordHash);
-        if (!ok) return null;
+        const ok = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
+        if (!user?.passwordHash || !ok) return null;
 
         // A correct password clears the counters, so someone who fumbled their
         // password twice is not left half-locked-out for the next quarter hour.

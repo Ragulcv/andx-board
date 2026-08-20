@@ -34,6 +34,7 @@ import {
 const STATUS_VARIANT: Record<IngestStatus, "neutral" | "info" | "success" | "warning" | "danger"> = {
   PENDING: "neutral",
   PARSED: "info",
+  CONFIRMING: "info",
   CONFIRMED: "success",
   REJECTED: "neutral",
   FAILED: "danger",
@@ -42,6 +43,7 @@ const STATUS_VARIANT: Record<IngestStatus, "neutral" | "info" | "success" | "war
 const STATUS_LABEL: Record<IngestStatus, string> = {
   PENDING: "Pending",
   PARSED: "Draft",
+  CONFIRMING: "Filing…",
   CONFIRMED: "Filed",
   REJECTED: "Discarded",
   FAILED: "Failed",

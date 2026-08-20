@@ -25,13 +25,15 @@ type Message = {
 };
 
 async function send({ to, subject, html }: Message): Promise<MailResult> {
-  // No key means local dev. Logging keeps the whole invite flow testable
-  // without a Resend account, and the link is right there in the terminal.
   if (!API_KEY) {
-    console.info(
-      `[mail] RESEND_API_KEY is unset — not sending.\n  to: ${to}\n  subject: ${subject}\n${html}`,
-    );
-    return { ok: true };
+    if (process.env.NODE_ENV !== "production") {
+      // Email bodies contain password-reset and invite bearer links. Log only
+      // harmless metadata so terminal capture and hosted dev logs cannot be
+      // used to take over an account.
+      console.info(`[mail] RESEND_API_KEY is unset — body omitted. to: ${to}; subject: ${subject}`);
+      return { ok: true };
+    }
+    return { ok: false, error: "Email delivery is not configured" };
   }
 
   try {

@@ -22,7 +22,8 @@ npm run dev
 Then open http://localhost:3000 and sign in as `simba4web3@gmail.com` with the
 password from `SEED_ADMIN_PASSWORD` (default `changeme123`).
 
-`npm run seed` is idempotent — running it twice produces the same database.
+`npm run seed` is development-only and idempotent — running it twice produces the
+same sample data without overwriting passwords that were changed after bootstrap.
 `npm run seed -- --reset` wipes the seeded org first.
 
 > If Prisma reports `ECONNREFUSED`, use `127.0.0.1` instead of `localhost` in
@@ -33,14 +34,14 @@ password from `SEED_ADMIN_PASSWORD` (default `changeme123`).
 
 Everything below is optional in development. With no keys set the app still
 runs: ticket parsing falls back to heuristics, the mic reports transcription as
-unavailable, and emails are logged to the console instead of sent.
+unavailable, and email bodies are omitted rather than written to logs.
 
 | Variable | What it does |
 |---|---|
 | `DATABASE_URL` | Postgres connection. Point at Neon for production. |
 | `AUTH_SECRET` | NextAuth signing key. **Regenerate before deploying**: `openssl rand -base64 32` |
 | `NEXT_PUBLIC_APP_URL` | Absolute base URL, used in email links. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery. Unset means console logging. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery. Required in production; unset development sends are skipped without logging bearer links. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM for ticket parsing, meeting-note extraction and CLAUDE.md analysis. |
 | `GROQ_API_KEY` | Whisper transcription for voice capture. |
 | `CRON_SECRET` | Protects scheduled jobs. |
@@ -48,9 +49,14 @@ unavailable, and emails are logged to the console instead of sent.
 
 ## Before deploying
 
-1. Regenerate `AUTH_SECRET` and change every seeded password.
+1. Regenerate `AUTH_SECRET`. Never run the sample-data seed against production;
+   create accounts through one-time invites and rotate any legacy seeded credentials.
 2. Point `DATABASE_URL` at Neon and run `npx prisma migrate deploy`.
 3. Set `NEXT_PUBLIC_APP_URL` to the real origin so invite links resolve.
+
+Deploying the workflow-integrity migration revokes legacy pending invites because
+older rows stored bearer tokens in plaintext. Reissue any outstanding invites
+after deployment; new invite tokens are stored only as SHA-256 digests.
 
 ## How it is put together
 

@@ -48,7 +48,15 @@ test.describe("the shell", () => {
     // management and the heading above the tree. This asserts the heading.
     await expect(aside.locator("p", { hasText: /^Projects$/ })).toBeVisible();
 
-    for (const label of ["Overview", "Projects", "My work", "Capture", "QA", "Context"]) {
+    for (const label of [
+      "Overview",
+      "Delivery pulse",
+      "Projects",
+      "My work",
+      "Capture",
+      "QA",
+      "Context",
+    ]) {
       await expect(nav(page).getByRole("link", { name: label })).toBeVisible();
     }
 
@@ -65,6 +73,7 @@ test.describe("the shell", () => {
     await enterApp(page, USERS.owner.email);
 
     const routes = [
+      { label: "Delivery pulse", path: "/pulse" },
       { label: "My work", path: "/my" },
       { label: "Capture", path: "/capture" },
       { label: "QA", path: "/qa" },

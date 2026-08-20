@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
+import { startOfLocalDay } from "@/lib/dates";
 import { getViewer, isOrgAdmin, projectScope } from "@/lib/access";
 import { MAX_DEPTH } from "@/lib/projects";
 import { ProjectRole } from "@/generated/prisma";
@@ -47,7 +48,7 @@ export default async function ProjectsPage() {
     }),
     db.ticket.groupBy({
       by: ["projectId"],
-      where: { projectId: { in: ids }, closedAt: null, dueDate: { lt: new Date() } },
+      where: { projectId: { in: ids }, closedAt: null, dueDate: { lt: startOfLocalDay() } },
       _count: { _all: true },
     }),
     // An org admin manages everything, so the membership lookup is skipped

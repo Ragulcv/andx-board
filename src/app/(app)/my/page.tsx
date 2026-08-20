@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { getViewer } from "@/lib/access";
 import { getMyWork } from "@/lib/queries";
+import { isPastDueDate } from "@/lib/dates";
 import { Badge, EmptyState } from "@/components/ui";
 import { NotificationList } from "./notification-list";
 
@@ -53,7 +54,7 @@ export default async function MyWorkPage() {
   }
 
   const now = new Date();
-  const overdueCount = work.filter((t) => t.dueDate && t.dueDate < now).length;
+  const overdueCount = work.filter((t) => t.dueDate && isPastDueDate(t.dueDate, now)).length;
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
@@ -100,7 +101,7 @@ export default async function MyWorkPage() {
 
                   <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
                     {group.tickets.map((ticket) => {
-                      const overdue = ticket.dueDate !== null && ticket.dueDate < now;
+                      const overdue = ticket.dueDate !== null && isPastDueDate(ticket.dueDate, now);
                       return (
                         <li key={ticket.id}>
                           <Link

@@ -13,6 +13,7 @@ import {
 import { logActivity, notify } from "@/lib/activity";
 import { nextTicketKey } from "@/lib/projects";
 import { sendTicketAssignedEmail } from "@/lib/mail";
+import { appUrl } from "@/lib/app-url";
 import {
   ColumnCategory,
   Priority,
@@ -40,8 +41,6 @@ async function guard<T>(fn: () => Promise<T>): Promise<ActionResult<T>> {
     return { ok: false, error: "Something went wrong" };
   }
 }
-
-const appUrl = () => process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
 
 /**
  * Assert a column belongs to the project being written to. Without this, a
@@ -125,7 +124,11 @@ export async function createTicket(input: z.input<typeof createSchema>) {
           select: { id: true },
         })
       ).id;
-    await assertColumnInProject(columnId, parsed.projectId);
+    const targetColumn = await db.column.findFirst({
+      where: { id: columnId, projectId: parsed.projectId },
+      select: { category: true },
+    });
+    if (!targetColumn) throw new AccessError("Column not found", { notFound: true });
 
     if (parsed.assigneeId) {
       await assertAssignable(parsed.assigneeId, parsed.projectId, viewer.orgId);
@@ -161,6 +164,7 @@ export async function createTicket(input: z.input<typeof createSchema>) {
           dueDate: parsed.dueDate ?? null,
           reporterId: viewer.id,
           order,
+          closedAt: targetColumn.category === "DONE" ? new Date() : null,
           ...(parsed.labelIds?.length && {
             labels: { connect: parsed.labelIds.map((id) => ({ id })) },
           }),
@@ -208,7 +212,7 @@ async function notifyAssignee(
     actorName: string;
   },
 ) {
-  const url = `${appUrl()}/t/${ctx.ticketId}`;
+  const url = appUrl(`/t/${ctx.ticketId}`);
 
   await notify({
     userId: assigneeId,
@@ -226,7 +230,7 @@ async function notifyAssignee(
 
   // Email must never take down the mutation that triggered it.
   try {
-    await sendTicketAssignedEmail({
+    const mailed = await sendTicketAssignedEmail({
       to: user.email,
       ticketKey: ctx.ticketKey,
       ticketTitle: ctx.title,
@@ -234,6 +238,7 @@ async function notifyAssignee(
       url,
       assignerName: ctx.actorName,
     });
+    if (!mailed.ok) console.error("assignment email delivery failed", mailed.error);
   } catch (err) {
     console.error("assignment email failed", err);
   }

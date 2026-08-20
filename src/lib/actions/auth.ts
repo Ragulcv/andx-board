@@ -9,6 +9,7 @@ import { AccessError, requireOrgAdmin } from "@/lib/access";
 import { OrgRole, ProjectRole } from "@/generated/prisma";
 import { sendInviteEmail, sendPasswordResetEmail } from "@/lib/mail";
 import { hitRateLimit } from "@/lib/rate-limit";
+import { appUrl } from "@/lib/app-url";
 
 /**
  * Actions return a result instead of throwing. A thrown error in a server
@@ -43,12 +44,8 @@ function hashResetToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function appUrl(path: string): string {
-  const base =
-    process.env.NEXT_PUBLIC_APP_URL ??
-    process.env.AUTH_URL ??
-    "http://localhost:3000";
-  return new URL(path, base).toString();
+function hashInviteToken(token: string): string {
+  return createHash("sha256").update(`invite:${token}`).digest("hex");
 }
 
 /** Turns an AccessError or an unexpected failure into a client-safe result. */
@@ -185,6 +182,7 @@ export async function createInvite(input: {
     if (!org) return { ok: false, error: "Organisation not found" };
 
     const token = nanoid(32);
+    const tokenHash = hashInviteToken(token);
     const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
 
     // Re-inviting the same address refreshes the existing pending invite rather
@@ -197,7 +195,7 @@ export async function createInvite(input: {
     if (pending) {
       await db.invite.update({
         where: { id: pending.id },
-        data: { orgRole, grants, token, expiresAt, invitedById: viewer.id },
+        data: { orgRole, grants, token: tokenHash, expiresAt, invitedById: viewer.id },
       });
     } else {
       await db.invite.create({
@@ -206,7 +204,7 @@ export async function createInvite(input: {
           email,
           orgRole,
           grants,
-          token,
+          token: tokenHash,
           expiresAt,
           invitedById: viewer.id,
         },
@@ -263,7 +261,7 @@ export async function acceptInvite(input: {
   const { token, name, username, password } = parsed.data;
 
   try {
-    const invite = await db.invite.findUnique({ where: { token } });
+    const invite = await db.invite.findUnique({ where: { token: hashInviteToken(token) } });
     // One message for expired, used and unknown tokens — a valid-looking error
     // would tell a guesser their token exists.
     if (!invite || invite.acceptedAt || invite.expiresAt < new Date()) {
@@ -376,10 +374,13 @@ export async function requestPasswordReset(input: {
           expires: new Date(Date.now() + RESET_TTL_MS),
         },
       });
-      await sendPasswordResetEmail({
+      const mailed = await sendPasswordResetEmail({
         to: user.email,
         resetUrl: appUrl(`/reset/${token}`),
       });
+      // Keep the public response neutral, but make delivery failure observable
+      // without logging the recipient or bearer URL.
+      if (!mailed.ok) console.error("password reset email delivery failed", mailed.error);
     }
   } catch (err) {
     // Log, but still answer identically — an error here would otherwise be a
@@ -415,20 +416,26 @@ export async function resetPassword(input: {
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_COST);
 
-    await db.$transaction([
-      db.user.update({
+    await db.$transaction(async (tx) => {
+      // Claim by deletion before changing the password. Of two concurrent
+      // submits only one can delete the token; the loser rolls back without
+      // overwriting the winner's password.
+      const claimed = await tx.passwordResetToken.deleteMany({
+        where: { token: tokenHash, expires: { gt: new Date() } },
+      });
+      if (claimed.count === 0) {
+        throw new AccessError("This reset link has expired or already been used");
+      }
+
+      await tx.user.update({
         where: { id: row.userId },
         data: {
           passwordHash,
-          // Whoever is resetting has lost control of the password, and possibly
-          // of a session too. Bumping the version is what stops any JWT minted
-          // before this moment from being accepted again.
           tokenVersion: { increment: 1 },
         },
-      }),
-      // Consume every outstanding token for this user, not just the one used.
-      db.passwordResetToken.deleteMany({ where: { userId: row.userId } }),
-    ]);
+      });
+      await tx.passwordResetToken.deleteMany({ where: { userId: row.userId } });
+    });
 
     return { ok: true };
   } catch (err) {

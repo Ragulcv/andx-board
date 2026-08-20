@@ -6,6 +6,7 @@
  * `import type` keeps the server-only query module out of the client bundle.
  */
 import type { getBoard } from "@/lib/queries";
+import { isPastDueDate } from "@/lib/dates";
 
 export type BoardData = Awaited<ReturnType<typeof getBoard>>;
 
@@ -91,7 +92,7 @@ export const SEVERITY_RANK: Record<Severity, number> = {
 /** Overdue only counts while the ticket is still open — closed work is not late. */
 export function isOverdue(ticket: Pick<BoardTicket, "dueDate" | "closedAt">): boolean {
   if (!ticket.dueDate || ticket.closedAt) return false;
-  return new Date(ticket.dueDate).getTime() < Date.now();
+  return isPastDueDate(ticket.dueDate);
 }
 
 export function memberLabel(user: BoardMember["user"]): string {

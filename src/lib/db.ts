@@ -24,6 +24,9 @@ const globalForPrisma = globalThis as unknown as {
  * migrations and scripts can still connect while the dev server is running.
  */
 function createPool() {
+  if (process.env.NODE_ENV === "production" && !process.env.DATABASE_URL) {
+    throw new Error("DATABASE_URL is required in production");
+  }
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     max: process.env.NODE_ENV === "production" ? 10 : 5,
