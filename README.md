@@ -5,6 +5,9 @@ board in the Jira/ClickUp category with the bloat deliberately left out.
 
 See `BUILD-SPEC.md` for the design contract and what is intentionally not built.
 
+Terminal access through the hosted MCP server is documented in
+[`docs/ANDX-MCP.md`](docs/ANDX-MCP.md).
+
 ## Running it locally
 
 ```bash

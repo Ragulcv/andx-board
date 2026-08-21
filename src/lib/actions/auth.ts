@@ -133,7 +133,7 @@ function trackFor(orgRole: OrgRole, grants: Grant[]): string {
  * on a field rather than string-matching the error text.
  */
 export type InviteResult =
-  | { ok: true; warning?: string }
+  | { ok: true; data: { acceptUrl: string }; warning?: string }
   | { ok: false; error: string };
 
 export async function createInvite(input: {
@@ -211,19 +211,24 @@ export async function createInvite(input: {
       });
     }
 
+    const acceptUrl = appUrl(`/invite/${token}`);
     const mailed = await sendInviteEmail({
       to: email,
       inviterName: viewer.name ?? viewer.email,
       orgName: org.name,
-      acceptUrl: appUrl(`/invite/${token}`),
+      acceptUrl,
     });
     if (!mailed.ok) {
       // The invite row is valid either way — surface the delivery problem so an
       // admin can hand over the link instead of assuming it arrived.
-      return { ok: true, warning: `The invite was created, but the email did not send: ${mailed.error}` };
+      return {
+        ok: true,
+        data: { acceptUrl },
+        warning: `The invite was created, but the email did not send: ${mailed.error}`,
+      };
     }
 
-    return { ok: true };
+    return { ok: true, data: { acceptUrl } };
   } catch (err) {
     return fail(err, "Could not create the invite");
   }

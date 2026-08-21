@@ -8,7 +8,6 @@ Last updated: 2026-08-21 (Asia/Kolkata)
 - Parent workspace: `/Users/ragul/web3 development/Andx Global`
 - Branch: `main`
 - Remote: `https://github.com/Ragulcv/andx-board.git`
-- Feature implementation commit: `3e6eb5b` (`Add organisation map and speed up navigation`).
 - Current release source is the latest `main` commit (`git log -1 --oneline`).
 - Stack is intentionally unchanged: Next.js 16.3.1, React 19, TypeScript,
   Prisma 7/PostgreSQL, NextAuth, Tailwind, Playwright.
@@ -104,9 +103,37 @@ concurrency, and UI/accessibility.
 - Rapid QA verdict revisions are ordered per test case while independent cases
   may still save concurrently.
 
+### Terminal access through MCP
+
+- A production MCP endpoint is available at
+  `https://andx-board.vercel.app/api/mcp` using stateless Streamable HTTP.
+- Users create and revoke their own 90-day MCP access tokens from `/account`.
+  Plaintext tokens are shown once; only SHA-256 digests are stored.
+- Bearer-token requests resolve to the issuing user and organisation, then run
+  through the application's existing authorization and activity-log paths.
+- The server exposes 52 tools covering identity, projects and the organisation
+  tree, tickets, comments, pull requests, sprints and retrospectives, QA cases
+  and runs, context, capture, meeting notes, people/invites, notifications, and
+  lifecycle operations.
+- Read, write, and destructive tool annotations allow clients to apply approval
+  policies. The endpoint rejects missing/invalid tokens with JSON `401`, rejects
+  cross-origin browser requests, and never redirects terminal clients to login.
+- Team setup instructions for Codex and Claude Code are in
+  `docs/ANDX-MCP.md`. The protocol verifier is `scripts/verify-mcp.ts` and can
+  exercise read-only, temporary-ticket, or full isolated CRUD modes.
+- Password changes revoke all outstanding MCP tokens for that user.
+
+### Invitation link correction
+
+- Stored invitation tokens are SHA-256 digests and are no longer presented as
+  copyable URLs. A valid raw acceptance URL is returned and shown only once,
+  immediately after an Admin/Owner creates an invitation. Existing pending
+  invitations without the raw URL must be revoked and reissued.
+
 ## Database migrations
 
-Six local migrations are applied and Prisma reports the local database current:
+Seven migrations are applied and Prisma reports both local and production
+databases current:
 
 1. `20260818024955_init`
 2. `20260818141940_add_token_version`
@@ -114,6 +141,7 @@ Six local migrations are applied and Prisma reports the local database current:
 4. `20260819160000_workflow_integrity`
 5. `20260819173000_usage_and_sprint_cancellation`
 6. `20260819180000_project_archive_provenance`
+7. `20260821143000_add_mcp_api_tokens`
 
 Do not edit already-applied migration contents. Add a new migration for future
 schema changes. The schema includes matching declarations for the new TestRun,
@@ -121,15 +149,18 @@ Notification, and IngestMessage indexes.
 
 ## Verification already completed
 
-- Full Playwright suite: **116 passed, 1 data-dependent skip (117 total)**.
+- Full Playwright suite: **118 passed, 1 data-dependent skip (119 total)**.
 - The skip is an authorization notification test that requires a suitable seeded
   notification row; it is not a failure.
 - `npm run build`: passed.
 - `npm run lint`: passed.
 - `npx tsc --noEmit`: passed.
 - `npx prisma validate`: passed.
-- `npx prisma migrate status`: 6 migrations, local schema up to date.
+- `npx prisma migrate status`: 7 migrations, local and production schemas up to date.
 - `git diff --check`: passed.
+- Official MCP client integration test on an isolated Neon branch: **52 tools**
+  discovered; project/ticket CRUD, sprint/retro, QA, capture, context, and
+  cleanup passed.
 - Failed-test debris was cleaned: one interrupted planned sprint was removed and
   one interrupted smoke QA run was marked abandoned.
 
@@ -140,6 +171,7 @@ Regression files added:
 - `e2e/security-regressions.spec.ts`
 - `e2e/pulse.spec.ts`
 - `e2e/organization.spec.ts`
+- `e2e/mcp.spec.ts`
 
 Run the full verification from the repository root with:
 
@@ -149,6 +181,7 @@ npx tsc --noEmit
 npx prisma validate
 npm run build
 npm run test:e2e
+npm run test:mcp # requires ANDX_MCP_TEST_TOKEN and a suitable target
 git diff --check
 ```
 
@@ -172,12 +205,18 @@ git diff --check
   compute and database are region-aligned.
 - A pre-migration recovery branch named
   `pre-release-2026-08-20-2bef615` was created and expires on 2026-08-27.
-- All six migrations are applied in production and Prisma reports the schema current.
+- A fresh pre-MCP recovery branch named `pre-mcp-release-2026-08-21` was created
+  and expires on 2026-08-29.
+- All seven migrations are applied in production and Prisma reports the schema current.
 - The production database retains the original sample data: one organisation,
   eight users, eight projects, 23 tickets, two sprints, and one QA run.
 - The original owner account was updated to `Ragul <cvragul777@gmail.com>`;
   existing owner sessions were revoked. Additional owners can already be added
   from Team by inviting them with the Owner organisation role.
+- Isha's dedicated production QA account is provisioned with username `isha`,
+  email `isha.qa@andx.global`, and organisation role `ADMIN`. Her password is
+  documented only in the private QA handoff outside the repository. Onboarding
+  remains reset so she can test the complete first-run experience.
 - The repository `.env` points to local PostgreSQL at `127.0.0.1:51214` and a
   localhost app origin. Never upload or commit `.env`.
 - `CREDENTIALS.local.md` is local sensitive material. Do not print, commit, or
@@ -197,6 +236,12 @@ Production smoke verification completed after the release:
   request headers show the `bom1::sin1` route rather than the former
   `bom1::iad1` cross-region route.
 - Authenticated `/organization` browser coverage passes in production.
+- The deployed MCP endpoint discovers all 52 tools and passed temporary-ticket
+  create/comment/update/delete verification. Its temporary token and ticket were
+  both removed and a direct production residue audit returned zero rows.
+- Missing MCP credentials return `401 application/json` without a redirect.
+- Isha's production login was verified with both her email and username; both
+  land on `/onboarding`, which was intentionally left incomplete for QA.
 - Warm authenticated server-page timings after region/query changes were:
   Pulse 803ms, Projects 522ms, My Work 225ms, Capture 339ms, QA 257ms,
   Context 194ms, Organisation 191ms, and Overview 242ms. Before this release,
@@ -210,7 +255,9 @@ The core application is deployed. Remaining launch inputs are:
 2. Add `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for AI capture/context.
 3. Add `GROQ_API_KEY` for voice transcription.
 4. Confirm the real team email/role/project-access matrix and invite them.
-5. Have the QA engineer perform manual acceptance testing and record sign-off.
+5. Have Isha perform the private manual QA plan at
+   `../ISHA-ANDX-BOARD-QA-PLAN.md` and record sign-off. This file contains a
+   production password and must remain outside Git.
 6. Decide whether the seeded sample tickets remain useful or should be cleaned
    before the board becomes the source of truth for real work.
 
@@ -238,6 +285,11 @@ QA acceptance result: ...
 6. Public, authenticated, write, security-header, and cross-role smoke checks passed.
 7. There were no pending invitations to reissue at migration time.
 8. The owner identity was updated and prior owner sessions were revoked.
+9. The MCP migration, endpoint, 52-tool server, per-user token UI, client setup
+   guide, and protocol verification were completed and deployed.
+10. The Isha ADMIN QA account and private end-to-end manual test handoff were
+    created; email/username production login was verified without completing her
+    onboarding.
 
 Still required before broad team use: rotate or replace the remaining seeded
 accounts that share the development bootstrap password, configure email delivery,
@@ -245,7 +297,7 @@ and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
-These are not failures in the 116 passing test paths, but should not be forgotten:
+These are not failures in the 118 passing test paths, but should not be forgotten:
 
 - `npm audit --omit=dev` reports three high advisories through Prisma CLI's
   `@prisma/config -> deepmerge-ts 7.1.5`. Prisma 7.9.1 was the latest version when
@@ -272,5 +324,6 @@ These are not failures in the 116 passing test paths, but should not be forgotte
 
 ## Working-tree safety
 
-The release implementation is committed. Continue to treat `.env` and
-`CREDENTIALS.local.md` as local sensitive material and never stage or print them.
+The release implementation is committed. Continue to treat `.env`,
+`CREDENTIALS.local.md`, and the parent-workspace Isha QA plan as local sensitive
+material and never stage or publish them.

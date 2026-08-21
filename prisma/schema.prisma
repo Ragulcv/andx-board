@@ -53,6 +53,7 @@ model Org {
   invites        Invite[]
   activities     Activity[]
   ingestMessages IngestMessage[]
+  apiTokens      ApiToken[]
 }
 
 model User {
@@ -88,6 +89,7 @@ model User {
   invitesSent        Invite[]             @relation("InviteSender")
   onboarding         OnboardingProgress?
   resetTokens        PasswordResetToken[]
+  apiTokens          ApiToken[]
 }
 
 model Membership {
@@ -102,6 +104,27 @@ model Membership {
 
   @@unique([userId, orgId])
   @@index([orgId])
+}
+
+/// Personal access token for the remote MCP endpoint. Only a SHA-256 digest is
+/// stored; the plaintext token is shown once when the user creates it.
+model ApiToken {
+  id          String    @id @default(cuid())
+  userId      String
+  orgId       String
+  name        String
+  tokenHash   String    @unique
+  tokenPrefix String
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  org  Org  @relation(fields: [orgId], references: [id], onDelete: Cascade)
+
+  @@index([userId, orgId, revokedAt])
+  @@index([expiresAt])
 }
 
 model ProjectMember {

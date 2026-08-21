@@ -14,7 +14,6 @@ export type PendingInvite = {
   id: string;
   email: string;
   orgRole: OrgRole;
-  token: string;
   /** ISO string; Date objects do not cross the server/client boundary cleanly. */
   expiresAt: string;
   /** Decided on the server so render stays pure and does not read the clock. */
@@ -40,12 +39,6 @@ const ORG_ROLE_LABEL: Record<string, string> = {
   MEMBER: "Member",
 };
 
-/** Built in the browser so the link is right whatever host dev is running on. */
-function inviteUrl(token: string): string {
-  if (typeof window === "undefined") return `/invite/${token}`;
-  return `${window.location.origin}/invite/${token}`;
-}
-
 export function InvitePanel({
   projects,
   invites,
@@ -64,7 +57,10 @@ export function InvitePanel({
   const [error, setError] = useState<string | null>(null);
   // Email of the invite just created, so its link is surfaced immediately —
   // in dev there may be no mail provider configured at all.
-  const [justInvited, setJustInvited] = useState<string | null>(null);
+  const [justInvited, setJustInvited] = useState<{
+    email: string;
+    acceptUrl: string;
+  } | null>(null);
 
   function reset() {
     setEmail("");
@@ -107,7 +103,7 @@ export function InvitePanel({
         return;
       }
 
-      setJustInvited(address);
+      setJustInvited({ email: address, acceptUrl: result.data.acceptUrl });
       setOpen(false);
       reset();
 
@@ -132,15 +128,15 @@ export function InvitePanel({
         toast(result.error, { variant: "error" });
         return;
       }
-      if (justInvited === invite.email) setJustInvited(null);
+      if (justInvited?.email === invite.email) setJustInvited(null);
       toast("Invite revoked", { variant: "success" });
       router.refresh();
     });
   }
 
-  async function onCopy(token: string) {
+  async function onCopy(url: string) {
     try {
-      await navigator.clipboard.writeText(inviteUrl(token));
+      await navigator.clipboard.writeText(url);
       toast("Invite link copied", { variant: "success" });
     } catch {
       toast("Could not copy — select the link and copy it manually", {
@@ -172,7 +168,9 @@ export function InvitePanel({
           {invites.map((invite) => {
             const expires = new Date(invite.expiresAt);
             const expired = invite.expired;
-            const highlighted = justInvited === invite.email;
+            const freshUrl =
+              justInvited?.email === invite.email ? justInvited.acceptUrl : null;
+            const highlighted = Boolean(freshUrl);
             return (
               <li
                 key={invite.id}
@@ -193,9 +191,11 @@ export function InvitePanel({
                       Expired
                     </Badge>
                   ) : null}
-                  <Button size="sm" onClick={() => void onCopy(invite.token)}>
-                    Copy link
-                  </Button>
+                  {freshUrl ? (
+                    <Button size="sm" onClick={() => void onCopy(freshUrl)}>
+                      Copy link
+                    </Button>
+                  ) : null}
                   <Button
                     size="sm"
                     variant="danger"
@@ -206,9 +206,9 @@ export function InvitePanel({
                   </Button>
                 </div>
 
-                {highlighted ? (
+                {freshUrl ? (
                   <p className="mt-2 break-all rounded-md bg-surface px-2 py-1.5 font-mono text-[11px] text-text-2">
-                    {inviteUrl(invite.token)}
+                    {freshUrl}
                   </p>
                 ) : null}
               </li>

@@ -24,6 +24,10 @@ const PUBLIC_PREFIXES = [
   "/forgot",
   "/reset",
   "/api/auth",
+  // Authenticated independently with a hashed personal bearer token. Sending
+  // an MCP client through the browser-session redirect turns its JSON-RPC call
+  // into HTML and prevents standards-compliant clients from connecting.
+  "/api/mcp",
 ];
 
 function isPublic(pathname: string): boolean {

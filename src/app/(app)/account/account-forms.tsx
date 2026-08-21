@@ -3,7 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Avatar, Button, Input, useToast } from "@/components/ui";
-import { changePassword, updateProfile } from "@/lib/actions/account";
+import {
+  changePassword,
+  createApiToken,
+  revokeApiToken,
+  updateProfile,
+} from "@/lib/actions/account";
 
 export type AccountProfile = {
   name: string;
@@ -12,12 +17,142 @@ export type AccountProfile = {
   email: string;
 };
 
-export function AccountForms({ profile }: { profile: AccountProfile }) {
+export type ApiTokenSummary = {
+  id: string;
+  name: string;
+  tokenPrefix: string;
+  createdAt: string;
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+};
+
+export function AccountForms({
+  profile,
+  apiTokens,
+}: {
+  profile: AccountProfile;
+  apiTokens: ApiTokenSummary[];
+}) {
   return (
     <div className="space-y-8">
       <ProfileForm profile={profile} />
+      <McpAccess apiTokens={apiTokens} />
       <PasswordForm />
     </div>
+  );
+}
+
+function McpAccess({ apiTokens }: { apiTokens: ApiTokenSummary[] }) {
+  const router = useRouter();
+  const { toast } = useToast();
+  const [pending, startTransition] = useTransition();
+  const [name, setName] = useState("My terminal");
+  const [createdToken, setCreatedToken] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const activeTokens = apiTokens.filter((token) => !token.revokedAt);
+
+  function create() {
+    setError(null);
+    startTransition(async () => {
+      const result = await createApiToken({ name, expiresInDays: 90 });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setCreatedToken(result.data.token);
+      toast("MCP token created", { variant: "success" });
+      router.refresh();
+    });
+  }
+
+  function revoke(id: string) {
+    setError(null);
+    startTransition(async () => {
+      const result = await revokeApiToken({ id });
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      toast("MCP token revoked", { variant: "success" });
+      router.refresh();
+    });
+  }
+
+  async function copyToken() {
+    if (!createdToken) return;
+    await navigator.clipboard.writeText(createdToken);
+    toast("Token copied", { variant: "success" });
+  }
+
+  return (
+    <Card
+      title="Terminal access (MCP)"
+      description="Create a personal token for Codex or Claude Code. It has your board permissions and expires after 90 days."
+    >
+      <div className="space-y-5">
+        <div className="flex items-end gap-2">
+          <Input
+            label="Connection name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            placeholder="Work MacBook"
+            containerClassName="flex-1"
+            maxLength={80}
+          />
+          <Button variant="primary" onClick={create} loading={pending} disabled={!name.trim()}>
+            Create token
+          </Button>
+        </div>
+
+        {createdToken ? (
+          <div className="rounded-lg border border-accent/40 bg-accent-soft p-4">
+            <p className="text-xs font-semibold">Copy this token now</p>
+            <p className="mt-1 text-xs text-text-2">
+              It is shown only once. Store it in your shell or secret manager, never in Git.
+            </p>
+            <code className="mt-3 block overflow-x-auto rounded bg-bg px-3 py-2 text-xs">
+              {createdToken}
+            </code>
+            <Button className="mt-3" size="sm" onClick={copyToken}>
+              Copy token
+            </Button>
+          </div>
+        ) : null}
+
+        <div className="rounded-lg border border-border bg-bg p-4 text-xs text-text-2">
+          <p className="font-medium text-text">Endpoint</p>
+          <code className="mt-2 block overflow-x-auto">https://andx-board.vercel.app/api/mcp</code>
+          <p className="mt-3">
+            Put the token in <code>ANDX_MCP_TOKEN</code>, then follow the Codex or Claude Code
+            setup in the MCP guide linked from the repository.
+          </p>
+        </div>
+
+        {activeTokens.length ? (
+          <ul className="divide-y divide-border rounded-lg border border-border">
+            {activeTokens.map((token) => (
+              <li key={token.id} className="flex items-center justify-between gap-3 p-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{token.name}</p>
+                  <p className="mt-0.5 text-xs text-text-3">
+                    {token.tokenPrefix} · expires {token.expiresAt ? new Date(token.expiresAt).toLocaleDateString() : "never"}
+                    {token.lastUsedAt ? ` · used ${new Date(token.lastUsedAt).toLocaleDateString()}` : " · never used"}
+                  </p>
+                </div>
+                <Button size="sm" variant="danger" onClick={() => revoke(token.id)} disabled={pending}>
+                  Revoke
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-text-3">No active terminal connections.</p>
+        )}
+
+        {error ? <p role="alert" className="text-xs text-danger">{error}</p> : null}
+      </div>
+    </Card>
   );
 }
 

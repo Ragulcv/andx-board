@@ -1,12 +1,15 @@
 "use server";
 
 import bcrypt from "bcryptjs";
+import { createHash, randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { AccessError, requireViewer } from "@/lib/access";
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type ActionResult<T = void> =
+  | ({ ok: true } & (T extends void ? object : { data: T }))
+  | { ok: false; error: string };
 
 // Matches the cost used when accounts are created in actions/auth.ts.
 const BCRYPT_COST = 12;
@@ -117,6 +120,7 @@ export async function changePassword(input: {
     }
 
     const passwordHash = await bcrypt.hash(next, BCRYPT_COST);
+    const revokedAt = new Date();
     await db.$transaction([
       db.user.update({
         where: { id: viewer.id },
@@ -133,10 +137,99 @@ export async function changePassword(input: {
       }),
       // Any outstanding reset link is a second door to the old account state.
       db.passwordResetToken.deleteMany({ where: { userId: viewer.id } }),
+      // A password change is an account-security event, so terminal access is
+      // revoked along with browser sessions and outstanding reset links.
+      db.apiToken.updateMany({
+        where: { userId: viewer.id, revokedAt: null },
+        data: { revokedAt },
+      }),
     ]);
 
     return { ok: true };
   } catch (err) {
     return fail(err, "Could not change your password");
+  }
+}
+
+const apiTokenSchema = z.object({
+  name: z.string().trim().min(1, "Name this connection").max(80),
+  expiresInDays: z.number().int().min(1).max(365).default(90),
+});
+
+export async function createApiToken(input: {
+  name: string;
+  expiresInDays?: number;
+}): Promise<ActionResult<{ token: string; id: string; prefix: string; expiresAt: Date }>> {
+  const parsed = apiTokenSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid input" };
+  }
+
+  try {
+    const viewer = await requireViewer();
+    const activeCount = await db.apiToken.count({
+      where: {
+        userId: viewer.id,
+        orgId: viewer.orgId,
+        revokedAt: null,
+        OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+    });
+    if (activeCount >= 10) {
+      return { ok: false, error: "Revoke an old connection before creating another" };
+    }
+
+    const token = `andx_mcp_${randomBytes(32).toString("base64url")}`;
+    const tokenHash = createHash("sha256").update(token).digest("hex");
+    const tokenPrefix = `${token.slice(0, 18)}…`;
+    const expiresAt = new Date(
+      Date.now() + parsed.data.expiresInDays * 24 * 60 * 60 * 1000,
+    );
+    const created = await db.apiToken.create({
+      data: {
+        userId: viewer.id,
+        orgId: viewer.orgId,
+        name: parsed.data.name,
+        tokenHash,
+        tokenPrefix,
+        expiresAt,
+      },
+      select: { id: true, tokenPrefix: true, expiresAt: true },
+    });
+
+    return {
+      ok: true,
+      data: {
+        token,
+        id: created.id,
+        prefix: created.tokenPrefix,
+        expiresAt: created.expiresAt!,
+      },
+    };
+  } catch (err) {
+    return fail(err, "Could not create that MCP token");
+  }
+}
+
+export async function revokeApiToken(input: { id: string }): Promise<ActionResult> {
+  const parsed = z.object({ id: z.string().min(1) }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: "Invalid MCP token" };
+
+  try {
+    const viewer = await requireViewer();
+    const result = await db.apiToken.updateMany({
+      where: {
+        id: parsed.data.id,
+        userId: viewer.id,
+        orgId: viewer.orgId,
+        revokedAt: null,
+      },
+      data: { revokedAt: new Date() },
+    });
+    if (result.count !== 1) return { ok: false, error: "MCP token not found" };
+    revalidatePath("/account");
+    return { ok: true };
+  } catch (err) {
+    return fail(err, "Could not revoke that MCP token");
   }
 }

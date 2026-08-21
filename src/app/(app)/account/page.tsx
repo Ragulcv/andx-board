@@ -17,10 +17,26 @@ export default async function AccountPage() {
 
   // getViewer carries only what authorization needs; the profile fields come
   // from the user row, read by the viewer's own id.
-  const user = await db.user.findUniqueOrThrow({
-    where: { id: viewer.id },
-    select: { name: true, username: true, avatarUrl: true, email: true },
-  });
+  const [user, apiTokens] = await Promise.all([
+    db.user.findUniqueOrThrow({
+      where: { id: viewer.id },
+      select: { name: true, username: true, avatarUrl: true, email: true },
+    }),
+    db.apiToken.findMany({
+      where: { userId: viewer.id, orgId: viewer.orgId },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: {
+        id: true,
+        name: true,
+        tokenPrefix: true,
+        createdAt: true,
+        expiresAt: true,
+        lastUsedAt: true,
+        revokedAt: true,
+      },
+    }),
+  ]);
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8 lg:px-8">
@@ -38,6 +54,13 @@ export default async function AccountPage() {
           avatarUrl: user.avatarUrl ?? "",
           email: user.email,
         }}
+        apiTokens={apiTokens.map((token) => ({
+          ...token,
+          createdAt: token.createdAt.toISOString(),
+          expiresAt: token.expiresAt?.toISOString() ?? null,
+          lastUsedAt: token.lastUsedAt?.toISOString() ?? null,
+          revokedAt: token.revokedAt?.toISOString() ?? null,
+        }))}
       />
     </div>
   );

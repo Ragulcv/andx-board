@@ -103,10 +103,12 @@ async function gotoRun(target: Page, url: string): Promise<void> {
 /** Read one of the two Overview half-scores ("Test health" / "Bug load"). */
 async function halfScore(target: Page, label: string): Promise<number> {
   const block = target.getByText(label, { exact: true }).locator("..");
-  const text = await block.innerText();
-  const match = text.match(/\n(\d{1,3})\n/);
-  expect(match, `${label} should show a number`).toBeTruthy();
-  return Number(match![1]);
+  // App Router streams the route loading shell before the QA data arrives. A
+  // bare innerText read can observe the previous page's card or the skeleton,
+  // making a correct score look absent on a cold database connection.
+  const score = block.locator("p").nth(1);
+  await expect(score, `${label} should show a number`).toHaveText(/^\d{1,3}$/);
+  return Number((await score.innerText()).trim());
 }
 
 test.beforeAll(async ({ browser }) => {

@@ -70,7 +70,6 @@ export default async function TeamPage() {
         id: true,
         email: true,
         orgRole: true,
-        token: true,
         expiresAt: true,
       },
     }),
@@ -101,7 +100,6 @@ export default async function TeamPage() {
           id: i.id,
           email: i.email,
           orgRole: i.orgRole,
-          token: i.token,
           expiresAt: i.expiresAt.toISOString(),
           expired: i.expiresAt < now,
         }))}

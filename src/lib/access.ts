@@ -11,6 +11,7 @@
  * to a project first and check access against that.
  */
 import { cache } from "react";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { OrgRole, ProjectRole } from "@/generated/prisma";
@@ -46,6 +47,16 @@ export type Viewer = {
   onboardedAt: Date | null;
 };
 
+// Server actions normally resolve the viewer from the browser session. The MCP
+// route authenticates a personal token first, then supplies the exact same
+// Viewer through this request-local context so every existing action keeps its
+// normal authorization and audit behavior.
+const viewerContext = new AsyncLocalStorage<Viewer>();
+
+export function runAsViewer<T>(viewer: Viewer, fn: () => T): T {
+  return viewerContext.run(viewer, fn);
+}
+
 /** Org OWNER/ADMIN see every project in the org and get the tree view. */
 export function isOrgAdmin(role: OrgRole) {
   return role === OrgRole.OWNER || role === OrgRole.ADMIN;
@@ -80,6 +91,8 @@ export const getViewer = cache(async (): Promise<Viewer | null> => {
 
 /** Same as getViewer but throws — use in server actions and protected pages. */
 export async function requireViewer(): Promise<Viewer> {
+  const contextualViewer = viewerContext.getStore();
+  if (contextualViewer) return contextualViewer;
   const viewer = await getViewer();
   if (!viewer) throw new AccessError("You must be signed in");
   return viewer;
