@@ -256,7 +256,8 @@ The core application is deployed. Remaining launch inputs are:
 3. Add `GROQ_API_KEY` for voice transcription.
 4. Confirm the real team email/role/project-access matrix and invite them.
 5. Have Isha perform the private manual QA plan at
-   `../AndX QA Handoff/ISHA-ANDX-BOARD-QA-PLAN.md` and record sign-off. This file contains a
+   `../AndX QA Handoff/ISHA-ANDX-BOARD-QA-PLAN.private.md` and record sign-off.
+   The redacted `.md` copy is tracked in Git; the `.private.md` copy contains a
    production password and must remain outside Git.
 6. Decide whether the seeded sample tickets remain useful or should be cleaned
    before the board becomes the source of truth for real work.
