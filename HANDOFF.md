@@ -4,7 +4,7 @@ Last updated: 2026-08-21 (Asia/Kolkata)
 
 ## Resume here
 
-- Repository: `/Users/ragul/web3 development/Andx Global/andx-board`
+- Repository: `/Users/ragul/web3 development/Andx Global/andx-board/Development`
 - Parent workspace: `/Users/ragul/web3 development/Andx Global`
 - Branch: `main`
 - Remote: `https://github.com/Ragulcv/andx-board.git`
@@ -256,7 +256,7 @@ The core application is deployed. Remaining launch inputs are:
 3. Add `GROQ_API_KEY` for voice transcription.
 4. Confirm the real team email/role/project-access matrix and invite them.
 5. Have Isha perform the private manual QA plan at
-   `../ISHA-ANDX-BOARD-QA-PLAN.md` and record sign-off. This file contains a
+   `../AndX QA Handoff/ISHA-ANDX-BOARD-QA-PLAN.md` and record sign-off. This file contains a
    production password and must remain outside Git.
 6. Decide whether the seeded sample tickets remain useful or should be cleaned
    before the board becomes the source of truth for real work.
