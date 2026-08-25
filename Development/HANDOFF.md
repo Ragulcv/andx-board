@@ -247,6 +247,9 @@ git diff --check
 
 Production smoke verification completed after the release:
 
+- The 2026-08-25 QA-feedback release is Ready on the public alias; authenticated
+  production checks confirmed all six workflow columns, the unclipped bottom
+  project action menu, and the exact QA score explanation.
 - Owner login succeeds with the updated email.
 - Overview, Pulse, Projects, Organisation, QA, Capture, Context, Team, My Work,
   Account, and all eight project boards render without application errors.
