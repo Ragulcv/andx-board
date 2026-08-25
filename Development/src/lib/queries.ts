@@ -5,6 +5,7 @@
 import { db } from "@/lib/db";
 import {
   type Viewer,
+  canWrite,
   isOrgAdmin,
   projectScope,
   requireProjectAccess,
@@ -261,7 +262,19 @@ export async function getTicket(ticketId: string, viewer: Viewer) {
   const ticket = await db.ticket.findFirst({
     where: { id: ticketId, project: { orgId: viewer.orgId } },
     include: {
-      project: { select: { id: true, name: true, key: true, color: true } },
+      project: {
+        select: {
+          id: true,
+          name: true,
+          key: true,
+          color: true,
+          columns: {
+            orderBy: { order: "asc" },
+            select: { id: true, name: true, category: true },
+          },
+        },
+      },
+      column: { select: { id: true, name: true, category: true } },
       assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
       reporter: { select: { id: true, name: true, email: true, avatarUrl: true } },
       labels: { select: { id: true, name: true, color: true } },
@@ -283,8 +296,8 @@ export async function getTicket(ticketId: string, viewer: Viewer) {
   if (!ticket) return null;
 
   // Confirms read access and throws if the viewer is not entitled to it.
-  await requireProjectAccess(ticket.projectId, viewer);
-  return ticket;
+  const { access } = await requireProjectAccess(ticket.projectId, viewer);
+  return { ...ticket, canWrite: canWrite(access) };
 }
 
 /** Tickets assigned to the viewer across every project they can see. */

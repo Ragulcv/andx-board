@@ -85,6 +85,10 @@ test("plans, starts and completes a sprint with a review", async () => {
 
   const planned = sprintRow(SPRINT);
   await expect(planned).toBeVisible();
+  await expect(planned.getByRole("link", { name: `Open ${SPRINT} board` })).toHaveAttribute(
+    "href",
+    /^\/p\//,
+  );
   await planned.getByRole("button", { name: `Actions for ${SPRINT}` }).click();
   await page.getByRole("menuitem", { name: "Start sprint" }).click();
 

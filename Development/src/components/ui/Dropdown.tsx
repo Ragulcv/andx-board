@@ -27,6 +27,8 @@ export interface DropdownProps {
   /** Custom menu content. Give interactive nodes role="menuitem" to join arrow-key nav. */
   children?: ReactNode;
   align?: "start" | "end";
+  /** Prefer opening above the trigger when a menu sits near the bottom edge. */
+  side?: "bottom" | "top";
   className?: string;
   triggerClassName?: string;
   menuClassName?: string;
@@ -41,6 +43,7 @@ export function Dropdown({
   items,
   children,
   align = "end",
+  side = "bottom",
   className,
   triggerClassName,
   menuClassName,
@@ -175,8 +178,9 @@ export function Dropdown({
           aria-label={typeof trigger === "string" ? trigger : label}
           onKeyDown={onMenuKeyDown}
           className={cn(
-            "absolute z-40 mt-1 min-w-44 overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-lg",
+            "absolute z-40 min-w-44 overflow-hidden rounded-lg border border-border bg-surface p-1 shadow-lg",
             align === "end" ? "right-0" : "left-0",
+            side === "top" ? "bottom-full mb-1" : "top-full mt-1",
             menuClassName,
           )}
         >

@@ -6,6 +6,7 @@ import { getBuildQualityOverview } from "@/lib/queries";
 import { Badge, EmptyState } from "@/components/ui";
 import {
   RUN_STATUS_LABEL,
+  ScoreFormula,
   ScoreHero,
   ScoreVerdict,
   formatDay,
@@ -43,10 +44,10 @@ export default async function QaHomePage() {
         <p className="mt-1.5 max-w-3xl text-sm leading-6 text-text-2">
           It is <span className="font-medium text-text">not a pass rate</span>. Every test case
           and every open bug is weighted by severity, so one failing blocker costs sixteen times
-          what a failing trivial case does. Half the number is test health from the most recent
-          run; the other half is the load of bugs still open. Above 80 is healthy, 50 to 80 needs
-          attention, below 50 means do not ship.
+          what a failing trivial case does. The calculation below shows exactly how test health,
+          open bugs and severity produce the number out of 100.
         </p>
+        <ScoreFormula className="mt-4" />
       </section>
 
       {cards.length === 0 ? (

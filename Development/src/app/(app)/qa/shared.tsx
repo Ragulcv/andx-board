@@ -241,6 +241,40 @@ export function ScoreVerdict({ score, className }: { score: number; className?: 
   return <span className={cn("font-medium", TONE_TEXT[tone], className)}>{SCORE_VERDICT[tone]}</span>;
 }
 
+/** The exact arithmetic behind the score, kept beside the shared score UI. */
+export function ScoreFormula({ className }: { className?: string }) {
+  return (
+    <div className={cn("rounded-lg border border-border bg-surface-2/60 p-3", className)}>
+      <dl className="grid gap-3 text-xs sm:grid-cols-3">
+        <div>
+          <dt className="font-medium text-text">1. Test health</dt>
+          <dd className="mt-1 leading-5 text-text-2">
+            Passed severity points ÷ executed severity points × 100.
+            Skipped and untested cases are excluded.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-text">2. Bug load</dt>
+          <dd className="mt-1 leading-5 text-text-2">
+            100 − (2 × open-bug severity points), with a minimum of 0.
+            Bugs without a severity count as Minor.
+          </dd>
+        </div>
+        <div>
+          <dt className="font-medium text-text">3. Final score</dt>
+          <dd className="mt-1 leading-5 text-text-2">
+            Average of test health and bug load. Until a run completes, bug load is used alone.
+          </dd>
+        </div>
+      </dl>
+      <p className="mt-3 border-t border-border pt-2.5 text-[11px] leading-5 text-text-3">
+        Severity points: Blocker 16 · Critical 8 · Major 4 · Minor 2 · Trivial 1.
+        Scores above 80 are healthy; 50–80 needs attention; below 50 means do not ship.
+      </p>
+    </div>
+  );
+}
+
 export type Tally = {
   pass: number;
   fail: number;

@@ -1,6 +1,6 @@
 # AndX Board — durable handoff
 
-Last updated: 2026-08-21 (Asia/Kolkata)
+Last updated: 2026-08-25 (Asia/Kolkata)
 
 ## Resume here
 
@@ -43,6 +43,26 @@ concurrency, and UI/accessibility.
 - Capture confirmation atomically claims `PARSED -> CONFIRMING`; replay and
   concurrent submission tests prevent duplicate tickets.
 - Password-reset tokens are consumed atomically.
+- The build-quality screen now publishes the exact score arithmetic, including
+  executed-test handling, open-bug penalty, fallback behavior, thresholds, and
+  severity weights.
+
+### QA feedback release (2026-08-25)
+
+- New and migrated projects use the six-stage visible workflow: To do, In
+  progress, Ready for QA, In QA, Ready for UAT, and Done. The three QA/UAT
+  stages intentionally retain the broad `IN_REVIEW` category so existing
+  reporting and completion logic remain stable.
+- Ticket detail pages expose a permission-aware Status select, so writable
+  tickets can move columns without returning to the board.
+- Sprint names in planned, active, and completed Delivery Pulse cards navigate
+  directly to the corresponding board.
+- The final project row opens its action menu upward, and project lists no
+  longer clip the Delete action.
+- Invitation email delivery, voice transcription, and media attachments were
+  reviewed but not presented as complete: Resend and Groq remain unconfigured,
+  while media uploads require an approved object-storage provider and retention/
+  size policy rather than storing large binaries in Neon.
 
 ### Projects, tickets, and context
 
@@ -132,7 +152,7 @@ concurrency, and UI/accessibility.
 
 ## Database migrations
 
-Seven migrations are applied and Prisma reports both local and production
+Eight migrations are applied and Prisma reports both local and production
 databases current:
 
 1. `20260818024955_init`
@@ -142,6 +162,7 @@ databases current:
 5. `20260819173000_usage_and_sprint_cancellation`
 6. `20260819180000_project_archive_provenance`
 7. `20260821143000_add_mcp_api_tokens`
+8. `20260825170000_expand_qa_workflow_columns`
 
 Do not edit already-applied migration contents. Add a new migration for future
 schema changes. The schema includes matching declarations for the new TestRun,
@@ -207,7 +228,9 @@ git diff --check
   `pre-release-2026-08-20-2bef615` was created and expires on 2026-08-27.
 - A fresh pre-MCP recovery branch named `pre-mcp-release-2026-08-21` was created
   and expires on 2026-08-29.
-- All seven migrations are applied in production and Prisma reports the schema current.
+- A pre-QA-feedback recovery branch named `pre-qa-feedback-release-2026-08-25`
+  was created before the workflow data migration and expires on 2026-09-02.
+- All eight migrations are applied in production and Prisma reports the schema current.
 - The production database retains the original sample data: one organisation,
   eight users, eight projects, 23 tickets, two sprints, and one QA run.
 - The original owner account was updated to `Ragul <cvragul777@gmail.com>`;
@@ -298,7 +321,7 @@ and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
-These are not failures in the 118 passing test paths, but should not be forgotten:
+These are not failures in the 119 passing test paths, but should not be forgotten:
 
 - `npm audit --omit=dev` reports three high advisories through Prisma CLI's
   `@prisma/config -> deepmerge-ts 7.1.5`. Prisma 7.9.1 was the latest version when
@@ -312,6 +335,9 @@ These are not failures in the 118 passing test paths, but should not be forgotte
   guarantees beyond the implemented replay/concurrency protection.
 - Historical QA result scoring still reads mutable TestCase metadata such as
   severity; fully immutable history needs case snapshots/versioning.
+- Bug screenshots, photos, and videos still need an approved object-storage
+  provider (for example Vercel Blob, S3, or R2) plus file-size, retention, and
+  access policies. Do not store unrestricted media binaries in Neon.
 - Several same-project/cross-org invariants are enforced by application code
   rather than composite database foreign keys.
 - Notifications/comments do not have client idempotency keys or a transactional

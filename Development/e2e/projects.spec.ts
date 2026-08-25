@@ -184,12 +184,34 @@ test("creates a top-level project with default columns", async () => {
   // It is a real project: the sidebar tree carries it too.
   await expect(sidebar(page).getByRole("link", { name: PARENT })).toBeVisible();
 
-  // And createProject seeded the four default columns.
+  // And createProject seeded the complete QA/UAT delivery workflow.
   await page.goto(`/p/${parentId}`);
   await expect(page.getByRole("heading", { name: PARENT, level: 1 })).toBeVisible();
-  for (const column of ["To do", "In progress", "In review", "Done"]) {
+  for (const column of [
+    "To do",
+    "In progress",
+    "Ready for QA",
+    "In QA",
+    "Ready for UAT",
+    "Done",
+  ]) {
     await expect(page.getByRole("region", { name: column })).toBeVisible();
   }
+});
+
+test("the bottom project action menu remains visible", async () => {
+  await page.goto("/projects");
+  const list = page.locator("section[aria-labelledby='active-projects'] ul");
+  const lastRow = list.getByRole("listitem").last();
+  await lastRow.getByRole("button", { name: /^Actions for / }).click();
+
+  const deleteItem = page.getByRole("menuitem", { name: "Delete" });
+  await expect(deleteItem).toBeVisible();
+  const box = await deleteItem.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(page.viewportSize()!.height);
+  await page.keyboard.press("Escape");
 });
 
 // ---------------------------------------------------------------------------

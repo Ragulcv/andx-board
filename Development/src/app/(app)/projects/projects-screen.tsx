@@ -261,7 +261,7 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
               title="No projects yet"
               description={
                 canCreate
-                  ? "Create one to get a board, four default columns and a ticket key."
+                  ? "Create one to get a board, six delivery columns and a ticket key."
                   : "You have not been added to any project yet."
               }
               size="sm"
@@ -276,9 +276,14 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
             />
           </div>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-            {activeLines.map((line) => (
-              <ProjectLine key={line.row.id} line={line} items={itemsFor(line.row)} />
+          <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+            {activeLines.map((line, index) => (
+              <ProjectLine
+                key={line.row.id}
+                line={line}
+                items={itemsFor(line.row)}
+                menuSide={index === activeLines.length - 1 ? "top" : "bottom"}
+              />
             ))}
           </ul>
         )}
@@ -312,9 +317,14 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
           </button>
 
           {showArchived ? (
-            <ul className="mt-3 divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
-              {archivedLines.map((line) => (
-                <ProjectLine key={line.row.id} line={line} items={itemsFor(line.row)} />
+            <ul className="mt-3 divide-y divide-border rounded-lg border border-border bg-surface">
+              {archivedLines.map((line, index) => (
+                <ProjectLine
+                  key={line.row.id}
+                  line={line}
+                  items={itemsFor(line.row)}
+                  menuSide={index === archivedLines.length - 1 ? "top" : "bottom"}
+                />
               ))}
             </ul>
           ) : null}
@@ -367,7 +377,15 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
   );
 }
 
-function ProjectLine({ line, items }: { line: Line; items: DropdownItem[] }) {
+function ProjectLine({
+  line,
+  items,
+  menuSide,
+}: {
+  line: Line;
+  items: DropdownItem[];
+  menuSide: "bottom" | "top";
+}) {
   const { row, rollup, level } = line;
 
   return (
@@ -414,7 +432,7 @@ function ProjectLine({ line, items }: { line: Line; items: DropdownItem[] }) {
           >
             {row.members} {row.members === 1 ? "member" : "members"}
           </Link>
-          <Dropdown label={`Actions for ${row.name}`} items={items} />
+          <Dropdown label={`Actions for ${row.name}`} items={items} side={menuSide} />
         </span>
       </div>
     </li>
@@ -522,7 +540,7 @@ function ProjectFormModal({
       title={mode.kind === "create" ? "New project" : `Edit ${mode.row.name}`}
       description={
         mode.kind === "create"
-          ? "It starts with four columns and a ticket key derived from the name."
+          ? "It starts with six delivery columns and a ticket key derived from the name."
           : undefined
       }
       size="md"

@@ -251,7 +251,13 @@ export function PulseScreen({ data }: { data: PulseData }) {
                       <ProjectMark project={sprint.project} />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <p className="truncate text-sm font-medium">{sprint.name}</p>
+                          <Link
+                            href={`/p/${sprint.project.id}`}
+                            className="truncate text-sm font-medium hover:text-accent hover:underline"
+                            aria-label={`Open ${sprint.name} board`}
+                          >
+                            {sprint.name}
+                          </Link>
                           <Badge variant="neutral">Planned</Badge>
                         </div>
                         <p className="mt-0.5 truncate text-xs text-text-3">
@@ -292,7 +298,13 @@ export function PulseScreen({ data }: { data: PulseData }) {
                         aria-hidden="true"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-xs font-medium">{sprint.name}</p>
+                        <Link
+                          href={`/p/${sprint.project.id}`}
+                          className="block truncate text-xs font-medium hover:text-accent hover:underline"
+                          aria-label={`Open ${sprint.name} board`}
+                        >
+                          {sprint.name}
+                        </Link>
                         <p className="mt-0.5 truncate text-[11px] text-text-3">
                           {sprint.project.name} · {sprint.done}/{sprint.total} completed
                         </p>
@@ -460,7 +472,15 @@ function SprintCard({ sprint, items }: { sprint: SprintRow; items: DropdownItem[
           <ProjectMark project={sprint.project} />
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h3 className="truncate text-sm font-semibold">{sprint.name}</h3>
+              <h3 className="truncate text-sm font-semibold">
+                <Link
+                  href={`/p/${sprint.project.id}`}
+                  className="hover:text-accent hover:underline"
+                  aria-label={`Open ${sprint.name} board`}
+                >
+                  {sprint.name}
+                </Link>
+              </h3>
               <Badge variant="success" dot>Active</Badge>
               {late ? <Badge variant="danger">Past end date</Badge> : null}
             </div>

@@ -14,7 +14,14 @@ export const OWNER = {
 /** Ragul is LEAD on AndX Pay, so the board renders in its writable form. */
 export const PROJECT = { name: "AndX Pay", key: "AXP" };
 
-export const COLUMNS = ["To do", "In progress", "In review", "Done"] as const;
+export const COLUMNS = [
+  "To do",
+  "In progress",
+  "Ready for QA",
+  "In QA",
+  "Ready for UAT",
+  "Done",
+] as const;
 
 /**
  * Console noise that is not the app's fault. Next's dev overlay and the

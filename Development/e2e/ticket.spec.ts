@@ -261,6 +261,13 @@ test("the ticket detail page opens from Your work and takes comments and pull re
   await expect(main.getByRole("link", { name: PROJECT.name })).toBeVisible();
   await expect(main.getByText("Ragul", { exact: true }).first()).toBeVisible();
 
+  // The detail route is a complete work surface: status changes no longer
+  // require returning to the board or opening the edit dialog.
+  const status = page.getByLabel("Status");
+  await status.selectOption({ label: "Ready for QA" });
+  await expect(status).toHaveValue(/.+/);
+  await expect(page.getByText("Status updated")).toBeVisible();
+
   // Comment.
   const body = `Detail page comment ${Date.now()}`;
   await page.getByLabel("Add a comment").fill(body);
@@ -282,6 +289,7 @@ test("the ticket detail page opens from Your work and takes comments and pull re
 
   await page.reload();
   await expect(page.getByRole("heading", { name: title, level: 1 })).toBeVisible();
+  await expect(page.getByLabel("Status").locator("option:checked")).toHaveText("Ready for QA");
   await expect(page.getByText(body)).toBeVisible();
   await expect(page.getByRole("link", { name: "lynky-dev-board#1" })).toHaveCount(0);
 

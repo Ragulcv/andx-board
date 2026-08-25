@@ -90,10 +90,12 @@ export async function deriveProjectKey(orgId: string, name: string) {
   return candidate;
 }
 
-/** The three columns every new project starts with. */
+/** The delivery workflow every new project starts with. */
 export const DEFAULT_COLUMNS = [
   { name: "To do", category: "TODO" as const, order: 0 },
   { name: "In progress", category: "IN_PROGRESS" as const, order: 1 },
-  { name: "In review", category: "IN_REVIEW" as const, order: 2 },
-  { name: "Done", category: "DONE" as const, order: 3 },
+  { name: "Ready for QA", category: "IN_REVIEW" as const, order: 2 },
+  { name: "In QA", category: "IN_REVIEW" as const, order: 3 },
+  { name: "Ready for UAT", category: "IN_REVIEW" as const, order: 4 },
+  { name: "Done", category: "DONE" as const, order: 5 },
 ];

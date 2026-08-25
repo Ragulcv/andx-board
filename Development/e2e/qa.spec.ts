@@ -157,6 +157,9 @@ test("qa index shows a severity-weighted score per visible project", async () =>
   const explainer = page.getByText("What the build-quality score means").locator("..");
   await expect(explainer).toContainText("not a pass rate");
   await expect(explainer).toContainText("weighted by severity");
+  await expect(explainer).toContainText("Passed severity points ÷ executed severity points × 100");
+  await expect(explainer).toContainText("100 − (2 × open-bug severity points)");
+  await expect(explainer).toContainText("Blocker 16 · Critical 8 · Major 4 · Minor 2 · Trivial 1");
 
   const cards = page.locator("ul > li").filter({ has: page.getByText("out of 100") });
   const count = await cards.count();
@@ -189,8 +192,8 @@ test("project QA workspace switches between its three tabs", async () => {
 
   // Overview is the landing tab: both score halves, the tally and the blockers.
   await expect(overviewTab).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByText("Test health")).toBeVisible();
-  await expect(page.getByText("Bug load")).toBeVisible();
+  await expect(page.getByText("Test health", { exact: true })).toBeVisible();
+  await expect(page.getByText("Bug load", { exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Latest run results" })).toBeVisible();
   await expect(page.getByRole("img", { name: /pass|No results recorded/i }).first()).toBeVisible();
 
@@ -209,7 +212,7 @@ test("project QA workspace switches between its three tabs", async () => {
   await expect(page.getByRole("link", { name: /AndX Pay v0\.9 regression/ })).toBeVisible();
 
   await openTab(page, /^Overview/);
-  await expect(page.getByText("Test health")).toBeVisible();
+  await expect(page.getByText("Test health", { exact: true })).toBeVisible();
 });
 
 // ---------------------------------------------------------------------------

@@ -2,8 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { formatDistanceToNow } from "date-fns";
-import { addComment, attachPullRequest, removePullRequest } from "@/lib/actions/tickets";
-import { Avatar, Badge, Button, Input, Textarea, useToast } from "@/components/ui";
+import { addComment, attachPullRequest, removePullRequest, updateTicket } from "@/lib/actions/tickets";
+import { Avatar, Badge, Button, Input, Select, Textarea, useToast } from "@/components/ui";
 
 type Comment = {
   id: string;
@@ -20,6 +20,54 @@ type Pr = {
   title: string | null;
   state: string;
 };
+
+type TicketColumn = {
+  id: string;
+  name: string;
+  category: string;
+};
+
+export function TicketStatusControl({
+  ticketId,
+  currentColumnId,
+  columns,
+  canWrite,
+}: {
+  ticketId: string;
+  currentColumnId: string;
+  columns: TicketColumn[];
+  canWrite: boolean;
+}) {
+  const { toast } = useToast();
+  const [columnId, setColumnId] = useState(currentColumnId);
+  const [pending, startTransition] = useTransition();
+
+  function changeStatus(nextColumnId: string) {
+    const previous = columnId;
+    setColumnId(nextColumnId);
+    startTransition(async () => {
+      const result = await updateTicket({ ticketId, columnId: nextColumnId });
+      if (!result.ok) {
+        setColumnId(previous);
+        toast(result.error, { variant: "error" });
+        return;
+      }
+      toast("Status updated", { variant: "success" });
+    });
+  }
+
+  return (
+    <Select
+      label="Status"
+      value={columnId}
+      disabled={!canWrite || pending}
+      onChange={(event) => changeStatus(event.target.value)}
+      options={columns.map((column) => ({ value: column.id, label: column.name }))}
+      hint={canWrite ? "Move this ticket without returning to the board." : "Read-only access"}
+      containerClassName="max-w-xs"
+    />
+  );
+}
 
 /** Parse "owner/repo#123" out of a GitHub PR URL for a compact chip label. */
 function prLabel(pr: Pr) {

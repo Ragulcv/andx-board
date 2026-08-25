@@ -886,7 +886,10 @@ async function main(): Promise<void> {
           data: { projectId: pid, name: column.name, category: column.category, order: column.order },
           select: { id: true },
         }));
-      columnIds.set(`${spec.key}:${column.category}`, row.id);
+      // Several visible QA stages intentionally share IN_REVIEW. Seeded work
+      // belongs in the first one (Ready for QA), not whichever stage ran last.
+      const categoryKey = `${spec.key}:${column.category}`;
+      if (!columnIds.has(categoryKey)) columnIds.set(categoryKey, row.id);
     }
   }
 
@@ -1153,7 +1156,7 @@ async function main(): Promise<void> {
       projectKey: "TAP",
       ticketTitle: "Add a slippage guard to the one-tap buy path",
       actor: "steve",
-      meta: { from: "In progress", to: "In review" },
+      meta: { from: "In progress", to: "Ready for QA" },
       daysAgo: 1,
     },
     {
@@ -1161,7 +1164,7 @@ async function main(): Promise<void> {
       projectKey: "AXIA",
       ticketTitle: "Pin enclave image digest in the deploy pipeline",
       actor: "ritik",
-      meta: { from: "In progress", to: "In review" },
+      meta: { from: "In progress", to: "Ready for QA" },
       daysAgo: 1,
     },
     {

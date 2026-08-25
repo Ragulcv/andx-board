@@ -5,7 +5,7 @@ import { getViewer } from "@/lib/access";
 import { getTicket } from "@/lib/queries";
 import { isPastDueDate } from "@/lib/dates";
 import { Avatar, Badge } from "@/components/ui";
-import { TicketActions } from "./ticket-actions";
+import { TicketActions, TicketStatusControl } from "./ticket-actions";
 
 const SEVERITY_VARIANT = {
   BLOCKER: "danger",
@@ -80,6 +80,14 @@ export default async function TicketPage({
               {l.name}
             </span>
           ))}
+        </div>
+        <div className="mt-4">
+          <TicketStatusControl
+            ticketId={ticket.id}
+            currentColumnId={ticket.columnId}
+            columns={ticket.project.columns}
+            canWrite={ticket.canWrite}
+          />
         </div>
       </header>
 

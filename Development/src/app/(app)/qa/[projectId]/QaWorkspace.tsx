@@ -6,6 +6,7 @@ import { Badge, Button, EmptyState, TabPanel, Tabs } from "@/components/ui";
 import { cn } from "@/lib/cn";
 import {
   RUN_STATUS_LABEL,
+  ScoreFormula,
   ScoreHero,
   ScoreVerdict,
   SeverityChip,
@@ -243,6 +244,7 @@ function OverviewPanel({
             }
           />
         </div>
+        <ScoreFormula className="mt-4" />
       </section>
 
       <section

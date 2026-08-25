@@ -93,33 +93,35 @@ test("dragging a card to another column persists across a reload, and back again
   page,
 }) => {
   const todoBefore = await cardKeys(column(page, "To do"));
-  const reviewBefore = await cardKeys(column(page, "In review"));
+  const reviewBefore = await cardKeys(column(page, "Ready for QA"));
   const before = await counts(page);
   const key = todoBefore[0];
   expect(key, "the To do column is seeded with work").toBeTruthy();
 
   // Dropped on the column's empty space rather than on a card, which is the
   // gesture that should append to the end of that column.
-  await dragCard(page, card(column(page, "To do"), key), column(page, "In review"), {
+  await dragCard(page, card(column(page, "To do"), key), column(page, "Ready for QA"), {
     position: "empty",
   });
 
   // Moved in the DOM before anything is reloaded.
-  await expect(card(column(page, "In review"), key)).toBeVisible();
+  await expect(card(column(page, "Ready for QA"), key)).toBeVisible();
   await expect(card(column(page, "To do"), key)).toHaveCount(0);
-  expect(await cardKeys(column(page, "In review"))).toEqual([...reviewBefore, key]);
+  expect(await cardKeys(column(page, "Ready for QA"))).toEqual([...reviewBefore, key]);
   expect(Number(await columnCount(page, "To do").innerText())).toBe(before["To do"] - 1);
-  expect(Number(await columnCount(page, "In review").innerText())).toBe(before["In review"] + 1);
+  expect(Number(await columnCount(page, "Ready for QA").innerText())).toBe(
+    before["Ready for QA"] + 1,
+  );
 
   await page.reload();
-  await expect(column(page, "In review")).toBeVisible();
-  expect(await cardKeys(column(page, "In review"))).toEqual([...reviewBefore, key]);
+  await expect(column(page, "Ready for QA")).toBeVisible();
+  expect(await cardKeys(column(page, "Ready for QA"))).toEqual([...reviewBefore, key]);
   await expect(card(column(page, "To do"), key)).toHaveCount(0);
 
   // Put it back at the top of To do so the seeded order survives the run.
   await dragCard(
     page,
-    card(column(page, "In review"), key),
+    card(column(page, "Ready for QA"), key),
     card(column(page, "To do"), todoBefore[1]),
   );
   await expect(card(column(page, "To do"), key)).toBeVisible();
@@ -127,7 +129,7 @@ test("dragging a card to another column persists across a reload, and back again
   await page.reload();
   await expect(column(page, "To do")).toBeVisible();
   expect(await cardKeys(column(page, "To do"))).toEqual(todoBefore);
-  expect(await cardKeys(column(page, "In review"))).toEqual(reviewBefore);
+  expect(await cardKeys(column(page, "Ready for QA"))).toEqual(reviewBefore);
   expect(await counts(page)).toEqual(before);
 });
 
