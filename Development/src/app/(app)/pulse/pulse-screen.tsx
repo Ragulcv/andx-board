@@ -158,7 +158,7 @@ export function PulseScreen({ data }: { data: PulseData }) {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-7 flex flex-wrap items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
@@ -510,7 +510,7 @@ function SprintCard({ sprint, items }: { sprint: SprintRow; items: DropdownItem[
           </div>
         </div>
       </div>
-      <dl className="grid grid-cols-4 border-t border-border bg-surface-2/60">
+      <dl className="grid grid-cols-2 border-t border-border bg-surface-2/60 sm:grid-cols-4">
         <SprintMetric label={late ? "Days late" : "Days left"} value={Math.abs(sprint.daysLeft)} danger={late} />
         <SprintMetric label="Blocked" value={sprint.blocked} danger={sprint.blocked > 0} />
         <SprintMetric label="Overdue" value={sprint.overdue} danger={sprint.overdue > 0} />

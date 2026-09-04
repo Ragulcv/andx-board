@@ -158,7 +158,7 @@ export function MembersPanel({
               value={addId}
               onChange={(e) => setAddId(e.target.value)}
               placeholder="Choose someone"
-              containerClassName="min-w-56 flex-1"
+              containerClassName="w-full sm:min-w-56 sm:flex-1"
               options={pool.map((p) => ({
                 value: p.id,
                 label: p.name ? `${p.name} (${p.email})` : p.email,
@@ -169,9 +169,9 @@ export function MembersPanel({
               value={addRole}
               onChange={(e) => setAddRole(e.target.value as ProjectRole)}
               options={PROJECT_ROLES}
-              containerClassName="w-40"
+              containerClassName="w-[calc(50%-0.25rem)] sm:w-40"
             />
-            <Button variant="primary" onClick={onAdd} disabled={!addId || pending}>
+            <Button className="w-[calc(50%-0.25rem)] sm:w-auto" variant="primary" onClick={onAdd} disabled={!addId || pending}>
               Add member
             </Button>
           </div>
@@ -212,10 +212,11 @@ export function MembersPanel({
                   disabled={pending}
                   onChange={(e) => onRoleChange(member, e.target.value as ProjectRole)}
                   options={PROJECT_ROLES}
-                  containerClassName="w-36 shrink-0"
+                  containerClassName="ml-11 w-[calc(100%-2.75rem)] sm:ml-0 sm:w-36 sm:shrink-0"
                 />
                 <Button
                   size="sm"
+                  className="ml-11 w-[calc(100%-2.75rem)] sm:ml-0 sm:w-auto"
                   variant="danger"
                   disabled={pending}
                   onClick={() => setRemoving(member)}

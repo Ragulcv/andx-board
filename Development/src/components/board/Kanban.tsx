@@ -243,7 +243,7 @@ function ColumnShell({
   const { setNodeRef, isOver } = useDroppable({ id: droppableId, disabled: droppableDisabled });
 
   return (
-    <section className="flex w-[17.5rem] shrink-0 flex-col" aria-label={column.name}>
+    <section className="flex w-[calc(100vw-2rem)] max-w-[20rem] shrink-0 snap-start flex-col sm:w-[17.5rem]" aria-label={column.name}>
       <div className="mb-2 flex items-center gap-2 px-1">
         <h3 className="text-xs font-semibold uppercase tracking-wide text-text-2">{column.name}</h3>
         <span className="rounded-full bg-surface-2 px-1.5 text-[11px] font-medium tabular-nums text-text-3">
@@ -397,7 +397,7 @@ export function Kanban({
             dialog to change a column.
           </p>
         ) : null}
-        <div className="flex gap-3 overflow-x-auto pb-4">{columnsMarkup}</div>
+        <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 sm:snap-none">{columnsMarkup}</div>
       </div>
     );
   }
@@ -411,7 +411,7 @@ export function Kanban({
       onDragCancel={() => setActiveId(null)}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-3 overflow-x-auto pb-4">{columnsMarkup}</div>
+      <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto pb-4 sm:snap-none">{columnsMarkup}</div>
       <DragOverlay dropAnimation={null}>
         {activeTicket ? (
           <div className="w-[16.5rem] rotate-1 rounded-lg border border-accent bg-surface p-2.5 shadow-lg">

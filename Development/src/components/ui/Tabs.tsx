@@ -97,7 +97,7 @@ export function Tabs({
       role="tablist"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className={cn("flex items-center gap-1 border-b border-border", className)}
+      className={cn("flex max-w-full items-center gap-1 overflow-x-auto border-b border-border", className)}
     >
       {tabs.map((tab) => {
         const active = tab.value === value;
@@ -119,7 +119,9 @@ export function Tabs({
             className={cn(
               "-mb-px inline-flex items-center gap-1.5 border-b-2 font-medium transition-colors",
               "disabled:pointer-events-none disabled:opacity-50",
-              size === "sm" ? "px-2.5 py-1.5 text-xs" : "px-3 py-2 text-sm",
+              size === "sm"
+                ? "min-h-11 shrink-0 px-2.5 py-1.5 text-xs sm:min-h-0"
+                : "min-h-11 shrink-0 px-3 py-2 text-sm sm:min-h-0",
               active
                 ? "border-accent text-text"
                 : "border-transparent text-text-3 hover:text-text-2",

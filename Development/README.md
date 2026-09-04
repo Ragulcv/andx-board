@@ -36,17 +36,16 @@ same sample data without overwriting passwords that were changed after bootstrap
 ## Environment
 
 Everything below is optional in development. With no keys set the app still
-runs: ticket parsing falls back to heuristics, the mic reports transcription as
-unavailable, and email bodies are omitted rather than written to logs.
+runs: ticket parsing falls back to heuristics, and email bodies are omitted
+rather than written to logs.
 
 | Variable | What it does |
 |---|---|
 | `DATABASE_URL` | Postgres connection. Point at Neon for production. |
 | `AUTH_SECRET` | NextAuth signing key. **Regenerate before deploying**: `openssl rand -base64 32` |
 | `NEXT_PUBLIC_APP_URL` | Absolute base URL, used in email links. |
-| `RESEND_API_KEY`, `EMAIL_FROM` | Email delivery. Required in production; unset development sends are skipped without logging bearer links. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Resend delivery for invites, password resets, and ticket assignments. Verify the sender domain first; unset development sends are skipped without logging bearer links. |
 | `OPENROUTER_API_KEY`, `OPENROUTER_MODEL` | LLM for ticket parsing, meeting-note extraction and CLAUDE.md analysis. |
-| `GROQ_API_KEY` | Whisper transcription for voice capture. |
 | `CRON_SECRET` | Protects scheduled jobs. |
 | `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` | Bootstrap credentials for the seed. |
 
@@ -56,6 +55,8 @@ unavailable, and email bodies are omitted rather than written to logs.
    create accounts through one-time invites and rotate any legacy seeded credentials.
 2. Point `DATABASE_URL` at Neon and run `npx prisma migrate deploy`.
 3. Set `NEXT_PUBLIC_APP_URL` to the real origin so invite links resolve.
+4. Verify a sender domain in Resend and set `RESEND_API_KEY` plus an `EMAIL_FROM`
+   address on that domain. Resend's free tier is sufficient for initial team use.
 
 Deploying the workflow-integrity migration revokes legacy pending invites because
 older rows stored bearer tokens in plaintext. Reissue any outstanding invites

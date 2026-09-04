@@ -69,7 +69,6 @@ test("the dev track runs end to end and lands in the app", async ({ page }) => {
     "Your board",
     "This week",
     "Log it in one line",
-    "Voice or typing?",
     "Link the PR",
     "CLAUDE.md, every 3 days",
     "90 percent machine, 10 percent you",

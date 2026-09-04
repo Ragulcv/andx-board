@@ -25,14 +25,12 @@ import { getVisibleProjects } from "@/lib/queries";
 import {
   extractActions,
   hasLlm,
-  hasTranscription,
   parseTicketDraft,
-  transcribe,
   type ExtractedAction,
   type ParsedTicketDraft,
 } from "@/lib/ai";
 import { createTicket } from "@/lib/actions/tickets";
-import { AI_HOURLY, AUDIO_HOURLY, consumeUsageQuota } from "@/lib/usage-quota";
+import { AI_HOURLY, consumeUsageQuota } from "@/lib/usage-quota";
 import {
   IngestSource,
   IngestStatus,
@@ -338,41 +336,6 @@ function suggestFor(draft: CaptureDraft, projects: CaptureProject[]): CaptureSug
     // until the project is known.
     assigneeId: project ? resolveHint(draft.assigneeHint, personCandidates(project.members)) : null,
   };
-}
-
-// ---------------------------------------------------------------------------
-// Voice
-// ---------------------------------------------------------------------------
-
-/** Roughly two minutes of Opus. Anything longer is a meeting, not a ticket. */
-const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
-
-/**
- * Audio is transcribed and thrown away — only the transcript is ever persisted,
- * and even that happens later via `submitCapture` once the user has edited it.
- */
-export async function transcribeAudio(formData: FormData) {
-  return guard<{ text: string }>(async () => {
-    const viewer = await requireViewer();
-
-    if (!hasTranscription()) {
-      throw new AccessError("Voice transcription is not configured");
-    }
-    await consumeUsageQuota(`audio:${viewer.orgId}:${viewer.id}`, AUDIO_HOURLY);
-
-    const file = formData.get("audio");
-    if (!(file instanceof Blob)) throw new AccessError("No audio was received");
-    if (file.size === 0) throw new AccessError("That recording was empty");
-    if (file.size > MAX_AUDIO_BYTES) {
-      throw new AccessError("That recording is too long. Keep voice notes under two minutes.");
-    }
-
-    const filename = file instanceof File && file.name ? file.name : "note.webm";
-    const text = await transcribe(file, filename);
-    if (!text) throw new AccessError("Could not hear that. Try again, or type it instead.");
-
-    return { text };
-  });
 }
 
 // ---------------------------------------------------------------------------

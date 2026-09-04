@@ -1,21 +1,16 @@
 /**
- * LLM and speech-to-text clients.
+ * LLM client.
  *
  * Both degrade gracefully: with no API key the app still works, it just falls
- * back to a dumber path (heuristic parsing, text-only capture). That keeps local
+ * back to a deterministic heuristic parser. That keeps local
  * development and the first deploy unblocked on credentials.
  */
 import { Priority, Severity, TicketType } from "@/generated/prisma";
 
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
-const GROQ_TRANSCRIBE_URL = "https://api.groq.com/openai/v1/audio/transcriptions";
 
 export function hasLlm() {
   return Boolean(process.env.OPENROUTER_API_KEY);
-}
-
-export function hasTranscription() {
-  return Boolean(process.env.GROQ_API_KEY);
 }
 
 type ChatOptions = {
@@ -64,37 +59,6 @@ export async function chat(opts: ChatOptions): Promise<string | null> {
   }
 }
 
-/** Transcribe an audio blob with Groq Whisper. Returns null when unconfigured. */
-export async function transcribe(
-  audio: Blob,
-  filename = "note.webm",
-): Promise<string | null> {
-  const key = process.env.GROQ_API_KEY;
-  if (!key) return null;
-
-  const form = new FormData();
-  form.append("file", audio, filename);
-  form.append("model", "whisper-large-v3-turbo");
-  form.append("response_format", "text");
-
-  try {
-    const res = await fetch(GROQ_TRANSCRIBE_URL, {
-      method: "POST",
-      signal: AbortSignal.timeout(60_000),
-      headers: { Authorization: `Bearer ${key}` },
-      body: form,
-    });
-    if (!res.ok) {
-      console.error("groq transcription failed", res.status);
-      return null;
-    }
-    return (await res.text()).trim();
-  } catch (err) {
-    console.error("groq transcription failed", err instanceof Error ? err.name : "unknown");
-    return null;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Ticket extraction
 // ---------------------------------------------------------------------------
@@ -105,7 +69,7 @@ export type ParsedTicketDraft = {
   type: TicketType;
   priority: Priority;
   severity: Severity | null;
-  /** Free-text name the speaker used; resolved to a real project by the caller. */
+  /** Free-text name used in the note; resolved to a real project by the caller. */
   projectHint: string | null;
   assigneeHint: string | null;
   dueDateHint: string | null;
@@ -121,7 +85,7 @@ Return ONLY a JSON object with these keys:
 - priority: "URGENT" | "HIGH" | "MEDIUM" | "LOW". Default MEDIUM unless urgency is stated or clearly implied.
 - severity: "BLOCKER" | "CRITICAL" | "MAJOR" | "MINOR" | "TRIVIAL", or null when type is not BUG. Severity is how badly it breaks, NOT how soon to fix it.
 - projectHint: the project or product name mentioned, verbatim, or null.
-- assigneeHint: the person's name mentioned as owner, or null. Ignore the speaker referring to themselves.
+- assigneeHint: the person's name mentioned as owner, or null. Ignore first-person self references.
 - dueDateHint: any deadline phrase verbatim ("by Friday", "before the September launch"), or null.
 - confidence: 0 to 1, how confident you are this is a well-formed single ticket. Below 0.5 when the note is vague, or appears to describe several unrelated items.
 
@@ -173,7 +137,7 @@ function coerceEnum<T extends Record<string, string>>(
 }
 
 /**
- * Turn a raw note (typed or transcribed) into a ticket draft. Always returns a
+ * Turn a raw note into a ticket draft. Always returns a
  * draft — the caller shows it for confirmation rather than filing it blind.
  */
 export async function parseTicketDraft(

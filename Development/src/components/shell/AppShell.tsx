@@ -33,7 +33,7 @@ export async function AppShell({ children }: { children: React.ReactNode }) {
           orgName={viewer.orgName}
           unreadCount={unreadCount}
         />
-        <main className="min-w-0 flex-1">{children}</main>
+        <main className="min-w-0 flex-1 pt-14 lg:pt-0">{children}</main>
       </div>
     </QuickCaptureProvider>
   );

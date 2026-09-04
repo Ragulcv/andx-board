@@ -42,7 +42,7 @@ export default async function TicketPage({
   const overdue = ticket.dueDate && !ticket.closedAt && isPastDueDate(ticket.dueDate);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8 lg:px-8">
       {/* Named, because the shell already contributes a nav landmark. */}
       <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-2 text-sm text-text-2">
         <Link href={`/p/${ticket.project.id}`} className="flex items-center gap-1.5 hover:text-text">

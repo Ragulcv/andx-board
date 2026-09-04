@@ -22,7 +22,7 @@ const NAV = [
   { href: "/projects", label: "Projects", icon: FolderIcon },
   { href: "/organization", label: "Organisation", icon: OrganizationIcon },
   { href: "/my", label: "My work", icon: InboxIcon },
-  { href: "/capture", label: "Capture", icon: MicIcon },
+  { href: "/capture", label: "Capture", icon: CaptureIcon },
   { href: "/qa", label: "QA", icon: CheckIcon },
   { href: "/context", label: "Context", icon: FileIcon },
 ];
@@ -81,7 +81,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
   }, [mobileOpen]);
 
   const content = (
-    <div className="flex h-full flex-col gap-4 p-3">
+    <div className="flex h-full flex-col gap-4 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.75rem,env(safe-area-inset-top))]">
       <div className="flex items-center justify-between px-1">
         <Link href="/" className="flex items-center gap-2 min-w-0">
           <span className="grid size-6 shrink-0 place-items-center rounded bg-accent text-[11px] font-bold text-accent-fg">
@@ -103,7 +103,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
                   onClick={() => setMobileOpen(false)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "flex items-center gap-2.5 rounded px-2 py-1.5 text-sm",
+                    "flex min-h-11 items-center gap-2.5 rounded px-2 py-1.5 text-sm lg:min-h-0",
                     active
                       ? "bg-accent-soft font-medium text-text"
                       : "text-text-2 hover:bg-surface-2 hover:text-text",
@@ -149,7 +149,7 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
         type="button"
         onClick={() => setMobileOpen(true)}
         aria-label="Open navigation"
-        className="fixed left-3 top-3 z-30 rounded border border-border bg-surface p-2 lg:hidden"
+        className="fixed left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-30 inline-flex size-11 items-center justify-center rounded-lg border border-border bg-surface text-text shadow-sm lg:hidden"
       >
         <svg
           width="18"
@@ -177,14 +177,14 @@ export function Sidebar({ tree, viewer, orgName, unreadCount }: Props) {
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
-            className="absolute inset-y-0 left-0 w-64 border-r border-border bg-surface shadow-lg"
+            className="absolute inset-y-0 left-0 w-[min(20rem,calc(100vw-1rem))] border-r border-border bg-surface shadow-lg"
           >
             <button
               ref={closeRef}
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label="Close navigation"
-              className="absolute right-2 top-2 z-10 rounded-md p-1.5 text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+              className="absolute right-2 top-[max(0.5rem,env(safe-area-inset-top))] z-10 inline-flex size-11 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
             >
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
                 <path d="m6 6 12 12M18 6 6 18" />
@@ -249,11 +249,11 @@ function OrganizationIcon() {
   );
 }
 
-function MicIcon() {
+function CaptureIcon() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M12 5v14M5 12h14" />
+      <rect x="3" y="3" width="18" height="18" rx="3" />
     </svg>
   );
 }

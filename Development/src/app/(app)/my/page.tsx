@@ -57,7 +57,7 @@ export default async function MyWorkPage() {
   const overdueCount = work.filter((t) => t.dueDate && isPastDueDate(t.dueDate, now)).length;
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-8">
         <h1 className="text-xl font-semibold">My work</h1>
         <p className="mt-1 text-sm text-text-2">
@@ -106,17 +106,17 @@ export default async function MyWorkPage() {
                         <li key={ticket.id}>
                           <Link
                             href={`/t/${ticket.id}`}
-                            className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
+                            className="grid min-h-16 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:bg-surface-2 sm:flex"
                           >
                             <span className="shrink-0 font-mono text-[11px] text-text-3">
                               {ticket.key}
                             </span>
-                            <span className="min-w-0 flex-1 truncate text-sm">
+                            <span className="min-w-0 truncate text-sm sm:flex-1">
                               {ticket.title}
                             </span>
                             {ticket.dueDate ? (
                               overdue ? (
-                                <Badge variant="danger" size="sm">
+                                <Badge variant="danger" size="sm" className="col-start-2 justify-self-start sm:col-auto">
                                   Overdue{" "}
                                   {ticket.dueDate.toLocaleDateString(undefined, {
                                     month: "short",
@@ -124,7 +124,7 @@ export default async function MyWorkPage() {
                                   })}
                                 </Badge>
                               ) : (
-                                <span className="shrink-0 text-[11px] text-text-3">
+                                <span className="col-start-2 shrink-0 text-[11px] text-text-3 sm:col-auto">
                                   {ticket.dueDate.toLocaleDateString(undefined, {
                                     month: "short",
                                     day: "numeric",
@@ -132,11 +132,11 @@ export default async function MyWorkPage() {
                                 </span>
                               )
                             ) : (
-                              <span className="shrink-0 text-[11px] text-text-3">
+                              <span className="col-start-2 shrink-0 text-[11px] text-text-3 sm:col-auto">
                                 No due date
                               </span>
                             )}
-                            <Badge variant="neutral" size="sm">
+                            <Badge variant="neutral" size="sm" className="col-start-2 justify-self-start sm:col-auto">
                               {ticket.column.name}
                             </Badge>
                           </Link>

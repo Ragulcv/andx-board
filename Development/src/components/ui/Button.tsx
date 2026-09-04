@@ -15,8 +15,8 @@ const VARIANT: Record<ButtonVariant, string> = {
 };
 
 const SIZE: Record<ButtonSize, string> = {
-  sm: "h-8 px-3 text-xs gap-1.5 rounded-md",
-  md: "h-9 px-4 text-sm gap-2 rounded-lg",
+  sm: "h-11 px-3 text-xs gap-1.5 rounded-md sm:h-8",
+  md: "h-11 px-4 text-sm gap-2 rounded-lg sm:h-9",
 };
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {

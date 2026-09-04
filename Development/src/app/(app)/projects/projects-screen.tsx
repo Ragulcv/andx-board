@@ -231,7 +231,7 @@ export function ProjectsScreen({ rows: serverRows, isOrgAdmin, maxDepth }: Props
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-8 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold">Projects</h1>
@@ -391,7 +391,7 @@ function ProjectLine({
   return (
     <li>
       <div
-        className="flex items-center gap-2.5 py-2.5 pr-2"
+        className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2.5 pr-2"
         style={{ paddingLeft: `${12 + level * 20}px` }}
       >
         <span
@@ -402,7 +402,7 @@ function ProjectLine({
         <Link
           href={`/p/${row.id}`}
           className={cn(
-            "truncate text-sm font-medium",
+            "min-w-0 flex-1 truncate text-sm font-medium sm:flex-none",
             row.archived ? "text-text-2" : "text-text hover:text-accent",
           )}
         >
@@ -417,18 +417,18 @@ function ProjectLine({
           </Badge>
         ) : null}
 
-        <span className="ml-auto flex shrink-0 items-center gap-2.5">
+        <span className="ml-5 flex w-[calc(100%-1.25rem)] min-w-0 items-center gap-2 sm:ml-auto sm:w-auto sm:shrink-0 sm:gap-2.5">
           {rollup.overdue > 0 ? (
             <Badge variant="danger" size="sm">
               {rollup.overdue} overdue
             </Badge>
           ) : null}
-          <span className="text-xs text-text-3 tabular-nums">
+          <span className="truncate text-xs text-text-3 tabular-nums">
             {rollup.open} open · {rollup.total} total
           </span>
           <Link
             href={`/projects/${row.id}/members`}
-            className="text-xs text-text-3 tabular-nums hover:text-text-2"
+            className="ml-auto hidden text-xs text-text-3 tabular-nums hover:text-text-2 min-[430px]:inline"
           >
             {row.members} {row.members === 1 ? "member" : "members"}
           </Link>
@@ -588,7 +588,7 @@ function ProjectFormModal({
                 aria-pressed={color === swatch.value}
                 onClick={() => setColor(swatch.value)}
                 className={cn(
-                  "size-7 rounded-full border transition-transform",
+                  "size-11 rounded-full border transition-transform sm:size-7",
                   color === swatch.value
                     ? "border-text scale-110"
                     : "border-border hover:border-border-strong",

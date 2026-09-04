@@ -132,7 +132,7 @@ function McpAccess({ apiTokens }: { apiTokens: ApiTokenSummary[] }) {
         {activeTokens.length ? (
           <ul className="divide-y divide-border rounded-lg border border-border">
             {activeTokens.map((token) => (
-              <li key={token.id} className="flex items-center justify-between gap-3 p-3">
+              <li key={token.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{token.name}</p>
                   <p className="mt-0.5 text-xs text-text-3">
@@ -140,7 +140,7 @@ function McpAccess({ apiTokens }: { apiTokens: ApiTokenSummary[] }) {
                     {token.lastUsedAt ? ` · used ${new Date(token.lastUsedAt).toLocaleDateString()}` : " · never used"}
                   </p>
                 </div>
-                <Button size="sm" variant="danger" onClick={() => revoke(token.id)} disabled={pending}>
+                <Button className="w-full sm:w-auto" size="sm" variant="danger" onClick={() => revoke(token.id)} disabled={pending}>
                   Revoke
                 </Button>
               </li>

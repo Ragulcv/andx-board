@@ -26,4 +26,3 @@ export async function consumeUsageQuota(key: string, quota: Quota): Promise<void
 }
 
 export const AI_HOURLY = { limit: 30, windowMs: 60 * 60 * 1000, label: "AI request" } as const;
-export const AUDIO_HOURLY = { limit: 10, windowMs: 60 * 60 * 1000, label: "Transcription" } as const;

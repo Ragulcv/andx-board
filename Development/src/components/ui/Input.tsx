@@ -105,7 +105,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
         required={required}
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy(fieldId, hint, error)}
-        className={cn(controlClass(Boolean(error)), "h-9", className)}
+        className={cn(controlClass(Boolean(error)), "h-11 sm:h-9", className)}
         {...rest}
       />
     </FieldChrome>

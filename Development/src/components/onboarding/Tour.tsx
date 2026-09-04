@@ -517,22 +517,8 @@ function buildSteps(track: Track, projects: TourProject[]): Step[] {
     {
       id: "dev-capture",
       title: "Log it in one line",
-      line: "Speak or type. We draft the ticket, you confirm it.",
+      line: "Type a quick note. We draft the ticket, you confirm it.",
       visual: <MiniCapture />,
-    },
-    {
-      id: "dev-capture-mode",
-      title: "Voice or typing?",
-      line: "Whichever you will actually use.",
-      question: {
-        key: "captureMode",
-        prompt: "Preferred way to log work",
-        mode: "single",
-        options: [
-          { value: "voice", label: "Voice" },
-          { value: "typing", label: "Typing" },
-        ],
-      },
     },
     {
       id: "dev-pr",
@@ -568,7 +554,7 @@ function Choice({
       aria-pressed={selected}
       onClick={onSelect}
       className={cn(
-        "rounded-full border px-3 py-1.5 text-sm transition-colors",
+        "min-h-11 rounded-full border px-3 py-1.5 text-sm transition-colors sm:min-h-0",
         selected
           ? "border-accent bg-accent-soft text-accent"
           : "border-border bg-surface text-text-2 hover:border-border-strong hover:text-text",

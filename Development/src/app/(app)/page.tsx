@@ -28,7 +28,7 @@ export default async function OverviewPage() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-8">
         <h1 className="text-xl font-semibold">
           {viewer.name ? `Hello, ${viewer.name.split(" ")[0]}` : "Overview"}
@@ -69,7 +69,7 @@ export default async function OverviewPage() {
                   <li key={t.id}>
                     <Link
                       href={`/t/${t.id}`}
-                      className="flex items-center gap-3 px-3 py-2.5 hover:bg-surface-2"
+                      className="grid min-h-14 grid-cols-[auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2.5 hover:bg-surface-2 sm:flex sm:gap-3"
                     >
                       <span
                         className="size-2 shrink-0 rounded-full"
@@ -79,10 +79,10 @@ export default async function OverviewPage() {
                       <span className="shrink-0 font-mono text-[11px] text-text-3">
                         {t.key}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm">{t.title}</span>
+                      <span className="min-w-0 truncate text-sm sm:flex-1">{t.title}</span>
                       {t.dueDate ? (
                         <span
-                          className={`shrink-0 text-[11px] ${overdue ? "text-danger" : "text-text-3"}`}
+                          className={`col-start-3 shrink-0 text-[11px] sm:col-auto ${overdue ? "text-danger" : "text-text-3"}`}
                         >
                           {t.dueDate.toLocaleDateString(undefined, {
                             month: "short",
@@ -90,7 +90,7 @@ export default async function OverviewPage() {
                           })}
                         </span>
                       ) : null}
-                      <Badge variant="neutral" size="sm">
+                      <Badge variant="neutral" size="sm" className="col-start-3 justify-self-start sm:col-auto">
                         {t.column.name}
                       </Badge>
                     </Link>

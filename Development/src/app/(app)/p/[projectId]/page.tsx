@@ -102,7 +102,7 @@ export default async function ProjectBoardPage({
           <p className="max-w-2xl text-sm leading-relaxed text-text-2">{project.description}</p>
         ) : null}
 
-        <div className="flex flex-wrap items-center gap-x-8 gap-y-3 rounded-xl border border-border bg-surface px-4 py-3">
+        <div className="grid grid-cols-2 gap-3 rounded-xl border border-border bg-surface px-4 py-3 min-[440px]:grid-cols-4 sm:flex sm:flex-wrap sm:items-center sm:gap-x-8">
           <Stat label="Done" value={`${stats.percentDone}%`} />
           <Stat label="In progress" value={String(stats.inProgress)} />
           <Stat label="Completed" value={`${stats.done} / ${stats.total}`} />

@@ -199,6 +199,7 @@ export function InvitePanel({
                   <Button
                     size="sm"
                     variant="danger"
+                    className="w-full sm:w-auto"
                     onClick={() => onRevoke(invite)}
                     disabled={pending}
                   >
@@ -279,7 +280,7 @@ export function InvitePanel({
                   return (
                     <li
                       key={project.id}
-                      className="flex items-center gap-2 rounded-md px-1.5 py-1"
+                      className="flex flex-wrap items-center gap-2 rounded-md px-1.5 py-1"
                     >
                       <input
                         id={`project-${project.id}`}
@@ -305,7 +306,7 @@ export function InvitePanel({
                           }))
                         }
                         options={PROJECT_ROLES}
-                        containerClassName="w-32 shrink-0"
+                        containerClassName="ml-6 w-[calc(100%-1.5rem)] sm:ml-0 sm:w-32 sm:shrink-0"
                       />
                     </li>
                   );

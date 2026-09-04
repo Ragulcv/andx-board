@@ -47,7 +47,7 @@ export default async function ContextPage() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-6">
         <h1 className="text-xl font-semibold">Project context</h1>
         <p className="mt-1 max-w-2xl text-sm text-text-2">

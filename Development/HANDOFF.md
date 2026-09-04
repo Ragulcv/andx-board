@@ -1,6 +1,6 @@
 # AndX Board — durable handoff
 
-Last updated: 2026-08-25 (Asia/Kolkata)
+Last updated: 2026-09-04 (Asia/Kolkata)
 
 ## Resume here
 
@@ -22,6 +22,26 @@ specialist audits were completed: security, production, workflow, data/
 concurrency, and UI/accessibility.
 
 ## What is implemented in the working tree
+
+### Text-first capture and mobile-browser release (2026-09-04)
+
+- Voice capture was removed end to end: the microphone UI, MediaRecorder code,
+  Groq transcription client, server action, quota, onboarding choice, tests, and
+  configuration references are gone. Capture remains text-first with heuristic
+  parsing when OpenRouter is not configured.
+- Resend was already integrated for invitations, password resets, and ticket
+  assignment emails. Production still needs a verified sender domain plus
+  `RESEND_API_KEY` and `EMAIL_FROM`; secrets must be added directly in Vercel.
+- The authenticated shell now reserves a mobile navigation area, supports phone
+  safe areas, and uses a wider modal drawer with keyboard focus containment.
+- Shared inputs, selects, buttons, tabs, menus, date pickers, and modal controls
+  expose phone-sized touch targets. iOS form focus no longer zooms the page.
+- Dialogs render as mobile bottom sheets; dense project, team, member, dashboard,
+  statistics, filter, and ticket rows reflow rather than overflowing.
+- Kanban stays horizontally navigable on phones, with viewport-width snap lanes;
+  wide QA tables keep their own internal scrolling.
+- `e2e/mobile.spec.ts` covers every primary signed-in route at 390×844, a real
+  project board, the navigation drawer, and quick capture.
 
 ### Delivery and sprint management
 
@@ -59,9 +79,9 @@ concurrency, and UI/accessibility.
   directly to the corresponding board.
 - The final project row opens its action menu upward, and project lists no
   longer clip the Delete action.
-- Invitation email delivery, voice transcription, and media attachments were
-  reviewed but not presented as complete: Resend and Groq remain unconfigured,
-  while media uploads require an approved object-storage provider and retention/
+- Invitation email delivery and media attachments were reviewed but not presented
+  as complete: Resend remains unconfigured, while media uploads require an
+  approved object-storage provider and retention/
   size policy rather than storing large binaries in Neon.
 
 ### Projects, tickets, and context
@@ -170,7 +190,7 @@ Notification, and IngestMessage indexes.
 
 ## Verification already completed
 
-- Full Playwright suite: **118 passed, 1 data-dependent skip (119 total)**.
+- Full Playwright suite: **121 passed, 1 data-dependent skip (122 total)**.
 - The skip is an authorization notification test that requires a suitable seeded
   notification row; it is not a failure.
 - `npm run build`: passed.
@@ -217,7 +237,7 @@ git diff --check
 - Production and Preview currently have `DATABASE_URL`, `AUTH_SECRET`,
   `NEXT_PUBLIC_APP_URL`, and `CRON_SECRET` configured.
 - Vercel did not list `RESEND_API_KEY`, `EMAIL_FROM`, `OPENROUTER_API_KEY`,
-  `OPENROUTER_MODEL`, or `GROQ_API_KEY` in production.
+  or `OPENROUTER_MODEL` in production.
 - Production `AUTH_SECRET` was rotated after deployment and the release was
   redeployed so the new value is active.
 - Production database was confirmed as the Neon project `andx-board`
@@ -279,13 +299,12 @@ The core application is deployed. Remaining launch inputs are:
 
 1. Add a verified Resend sender and `RESEND_API_KEY` for invites/password resets.
 2. Add `OPENROUTER_API_KEY` and `OPENROUTER_MODEL` for AI capture/context.
-3. Add `GROQ_API_KEY` for voice transcription.
-4. Confirm the real team email/role/project-access matrix and invite them.
-5. Have Isha perform the private manual QA plan at
+3. Confirm the real team email/role/project-access matrix and invite them.
+4. Have Isha perform the private manual QA plan at
    `../AndX QA Handoff/ISHA-ANDX-BOARD-QA-PLAN.private.md` and record sign-off.
    The redacted `.md` copy is tracked in Git; the `.private.md` copy contains a
    production password and must remain outside Git.
-6. Decide whether the seeded sample tickets remain useful or should be cleaned
+5. Decide whether the seeded sample tickets remain useful or should be cleaned
    before the board becomes the source of truth for real work.
 
 Do not request secrets in chat. Ask the user to add them directly to Vercel or
@@ -324,7 +343,7 @@ and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
-These are not failures in the 119 passing test paths, but should not be forgotten:
+These are not failures in the 121 passing test paths, but should not be forgotten:
 
 - `npm audit --omit=dev` reports three high advisories through Prisma CLI's
   `@prisma/config -> deepmerge-ts 7.1.5`. Prisma 7.9.1 was the latest version when

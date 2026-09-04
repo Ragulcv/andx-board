@@ -136,7 +136,7 @@ export function Modal({
   if (!mounted || !open) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
       <div
         className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
         onClick={closeOnBackdrop ? onClose : undefined}
@@ -150,14 +150,14 @@ export function Modal({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative flex max-h-[calc(100vh-2rem)] w-full flex-col overflow-hidden",
-          "rounded-xl border border-border bg-surface shadow-lg outline-none",
+          "relative flex max-h-[calc(100dvh-env(safe-area-inset-top))] w-full flex-col overflow-hidden",
+          "rounded-t-2xl border border-border bg-surface shadow-lg outline-none sm:max-h-[calc(100dvh-2rem)] sm:rounded-xl",
           SIZE[size],
           className,
         )}
       >
         {title || description ? (
-          <div className="flex items-start gap-3 border-b border-border px-5 py-4">
+          <div className="flex items-start gap-3 border-b border-border px-4 py-4 sm:px-5">
             <div className="min-w-0 flex-1">
               {title ? (
                 <h2 id={headingId} className="text-sm font-semibold text-text">
@@ -174,7 +174,7 @@ export function Modal({
               type="button"
               onClick={onClose}
               aria-label="Close dialog"
-              className="-mr-1 -mt-1 rounded-md p-1.5 text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+              className="-mr-1 -mt-1 inline-flex size-11 shrink-0 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text sm:size-8"
             >
               <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true">
                 <path
@@ -188,10 +188,10 @@ export function Modal({
           </div>
         ) : null}
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 text-sm text-text">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-sm text-text sm:px-5">{children}</div>
 
         {footer ? (
-          <div className="flex items-center justify-end gap-2 border-t border-border bg-surface-2 px-5 py-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-surface-2 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
             {footer}
           </div>
         ) : null}

@@ -193,7 +193,7 @@ function BoardInner({
   const openTicket = dialog?.mode === "edit" ? tickets.find((t) => t.id === dialog.ticketId) : null;
   const defaultColumnId = dialog?.mode === "create" ? dialog.columnId : (columns[0]?.id ?? "");
 
-  const filterSelectClass = "sm:w-[9.5rem]";
+  const filterSelectClass = "w-[calc(50%-0.25rem)] min-w-0 sm:w-[9.5rem]";
 
   return (
     <div className="flex flex-col gap-4">
@@ -212,7 +212,7 @@ function BoardInner({
           <Button
             size="sm"
             variant="primary"
-            className="ml-auto"
+            className="ml-auto shrink-0"
             leadingIcon={<PlusIcon />}
             onClick={() => setDialog({ mode: "create", columnId: columns[0].id })}
           >
@@ -222,7 +222,7 @@ function BoardInner({
       </div>
 
       <div className="flex flex-wrap items-end gap-2">
-        <div className="relative min-w-[12rem] flex-1">
+        <div className="relative w-full sm:min-w-[12rem] sm:flex-1">
           <SearchIcon className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-text-3" />
           <input
             type="search"
@@ -231,7 +231,7 @@ function BoardInner({
             placeholder="Search title, key or description"
             aria-label="Search tickets"
             className={cn(
-              "h-9 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-sm text-text",
+              "h-11 w-full rounded-lg border border-border bg-surface pl-9 pr-3 text-base text-text sm:h-9 sm:text-sm",
               "placeholder:text-text-3 transition-colors hover:border-border-strong",
             )}
           />

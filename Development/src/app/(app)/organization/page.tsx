@@ -55,7 +55,7 @@ export default async function OrganizationPage() {
           </p>
         </div>
 
-        <dl className="relative mt-6 grid grid-cols-3 gap-px overflow-hidden rounded-xl border border-border bg-border sm:max-w-xl">
+        <dl className="relative mt-6 grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border min-[380px]:grid-cols-3 sm:max-w-xl">
           <Stat label="People in view" value={map.peopleInView} />
           <Stat label="Active nodes" value={map.projectCount} />
           <Stat label="Assignments" value={map.assignmentCount} />
@@ -111,7 +111,7 @@ export default async function OrganizationPage() {
               Operating tree
             </h2>
           </div>
-          <p className="max-w-md text-right text-xs leading-5 text-text-3">
+          <p className="max-w-md text-left text-xs leading-5 text-text-3 sm:text-right">
             Open a node to see its direct team. People may appear in more than one
             product when responsibilities cross project lines.
           </p>

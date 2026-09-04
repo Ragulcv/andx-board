@@ -104,8 +104,8 @@ export function QuickCaptureProvider({
         onClose={close}
         size="lg"
         title="Quick capture"
-        description="Say what needs doing. You will confirm the draft before anything is filed."
-        // A stray backdrop click would throw away a note the user just dictated.
+        description="Write what needs doing. You will confirm the draft before anything is filed."
+        // A stray backdrop click would throw away a note the user just entered.
         closeOnBackdrop={false}
       >
         {projects === null ? (
@@ -143,7 +143,7 @@ export function QuickCaptureButton({ className, label = "Capture" }: QuickCaptur
       onClick={open}
       className={
         className ??
-        "inline-flex h-8 items-center gap-2 rounded-md border border-border bg-surface px-3 text-xs font-medium text-text-2 transition-colors hover:bg-surface-2 hover:text-text"
+        "inline-flex h-11 items-center gap-2 rounded-md border border-border bg-surface px-3 text-xs font-medium text-text-2 transition-colors hover:bg-surface-2 hover:text-text sm:h-8"
       }
     >
       <PlusIcon />

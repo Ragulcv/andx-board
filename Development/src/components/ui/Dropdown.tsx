@@ -155,7 +155,7 @@ export function Dropdown({
         onClick={() => setOpen((o) => !o)}
         onKeyDown={onTriggerKeyDown}
         className={cn(
-          "inline-flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-text-2",
+          "inline-flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-md px-2 text-sm text-text-2 sm:h-8 sm:min-w-0",
           "transition-colors hover:bg-surface-2 hover:text-text",
           "disabled:pointer-events-none disabled:opacity-50",
           open && "bg-surface-2 text-text",
@@ -198,7 +198,7 @@ export function Dropdown({
                     item.onSelect();
                   }}
                   className={cn(
-                    "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm",
+                    "flex min-h-11 w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm sm:min-h-0",
                     "transition-colors disabled:pointer-events-none disabled:opacity-50",
                     item.danger
                       ? "text-danger hover:bg-danger-soft"

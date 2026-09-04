@@ -200,7 +200,7 @@ export function DatePicker({
             }
           }}
           className={cn(
-            "flex h-9 w-full items-center justify-between gap-2 rounded-lg border bg-surface px-3 text-sm",
+            "flex h-11 w-full items-center justify-between gap-2 rounded-lg border bg-surface px-3 text-sm sm:h-9",
             "transition-colors disabled:cursor-not-allowed disabled:bg-surface-2",
             error ? "border-danger" : "border-border hover:border-border-strong",
           )}
@@ -239,7 +239,7 @@ export function DatePicker({
             role="dialog"
             aria-label="Choose date"
             className={cn(
-              "absolute z-40 mt-1 w-64 rounded-xl border border-border bg-surface p-3 shadow-lg",
+              "absolute z-40 mt-1 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-border bg-surface p-3 shadow-lg sm:w-64",
               align === "end" ? "right-0" : "left-0",
             )}
           >
@@ -248,7 +248,7 @@ export function DatePicker({
                 type="button"
                 aria-label="Previous month"
                 onClick={() => setView((v) => addMonths(v, -1))}
-                className="rounded-md p-1 text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+                className="inline-flex size-10 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text sm:size-7"
               >
                 <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true">
                   <path
@@ -267,7 +267,7 @@ export function DatePicker({
                 type="button"
                 aria-label="Next month"
                 onClick={() => setView((v) => addMonths(v, 1))}
-                className="rounded-md p-1 text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+                className="inline-flex size-10 items-center justify-center rounded-md text-text-3 transition-colors hover:bg-surface-2 hover:text-text sm:size-7"
               >
                 <svg viewBox="0 0 24 24" fill="none" width="16" height="16" aria-hidden="true">
                   <path
@@ -307,7 +307,7 @@ export function DatePicker({
                     aria-label={format(day, "EEEE d MMMM yyyy")}
                     onClick={() => commit(day)}
                     className={cn(
-                      "flex h-8 items-center justify-center rounded-md text-xs transition-colors",
+                      "flex h-10 items-center justify-center rounded-md text-xs transition-colors sm:h-8",
                       "disabled:pointer-events-none disabled:opacity-30",
                       selected
                         ? "bg-accent font-semibold text-accent-fg"
@@ -328,7 +328,7 @@ export function DatePicker({
               <button
                 type="button"
                 onClick={() => commit(startOfDay(new Date()))}
-                className="rounded-md px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-surface-2"
+                className="min-h-11 rounded-md px-2 py-1 text-xs font-medium text-accent transition-colors hover:bg-surface-2 sm:min-h-0"
               >
                 Today
               </button>
@@ -339,7 +339,7 @@ export function DatePicker({
                     onChange(null);
                     close(true);
                   }}
-                  className="rounded-md px-2 py-1 text-xs font-medium text-text-3 transition-colors hover:bg-surface-2 hover:text-text"
+                  className="min-h-11 rounded-md px-2 py-1 text-xs font-medium text-text-3 transition-colors hover:bg-surface-2 hover:text-text sm:min-h-0"
                 >
                   Clear
                 </button>

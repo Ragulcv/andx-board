@@ -56,7 +56,7 @@ function TreeItem({ node }: { node: TreeNode }) {
             onClick={() => setExpanded((v) => !v)}
             aria-label={expanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
             aria-expanded={expanded}
-            className="shrink-0 p-1 text-text-3 hover:text-text-2"
+            className="inline-flex size-11 shrink-0 items-center justify-center text-text-3 hover:text-text-2 lg:size-5"
           >
             <svg
               width="12"
@@ -74,13 +74,13 @@ function TreeItem({ node }: { node: TreeNode }) {
             </svg>
           </button>
         ) : (
-          <span className="w-[20px] shrink-0" aria-hidden="true" />
+          <span className="w-11 shrink-0 lg:w-[20px]" aria-hidden="true" />
         )}
 
         <Link
           href={`/p/${node.id}`}
           aria-current={active ? "page" : undefined}
-          className="flex min-w-0 flex-1 items-center gap-2 py-1.5 text-sm"
+          className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1.5 text-sm lg:min-h-0"
         >
           <span
             className="size-2 shrink-0 rounded-full"

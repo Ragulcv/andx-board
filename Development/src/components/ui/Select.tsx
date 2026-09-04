@@ -58,7 +58,7 @@ export const Select = forwardRef<HTMLSelectElement, SelectProps>(function Select
           aria-describedby={describedBy(fieldId, hint, error)}
           className={cn(
             controlClass(Boolean(error)),
-            "h-9 cursor-pointer appearance-none pr-8",
+            "h-11 cursor-pointer appearance-none pr-8 sm:h-9",
             className,
           )}
           {...rest}

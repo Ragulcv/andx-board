@@ -71,11 +71,11 @@ export function CaptureScreen({ projects, history }: CaptureScreenProps) {
   const idPrefix = useId();
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-3xl px-4 py-6 sm:px-6 sm:py-10">
       <header className="mb-6">
         <h1 className="text-lg font-semibold tracking-tight text-text">Capture</h1>
         <p className="mt-1 text-sm leading-relaxed text-text-2">
-          Type or speak it however it comes out. You confirm the draft before it becomes a ticket.
+          Write it however it comes out. You confirm the draft before it becomes a ticket.
         </p>
       </header>
 
@@ -257,6 +257,7 @@ function MeetingNotes({
           />
           <Button
             variant="primary"
+            className="w-full sm:w-auto"
             loading={extracting}
             disabled={!notes.trim()}
             onClick={() => void extract()}
@@ -280,7 +281,7 @@ function MeetingNotes({
 
       {rows !== null && rows.length > 0 ? (
         <div className="rounded-xl border border-border bg-surface shadow-sm">
-          <div className="flex items-center justify-between border-b border-border px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <p className="text-xs font-medium text-text-2">
               {`${rows.length} action ${rows.length === 1 ? "item" : "items"} found`}
             </p>

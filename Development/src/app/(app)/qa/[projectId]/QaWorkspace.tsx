@@ -115,7 +115,7 @@ export function QaWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-6">
         <Link href="/qa" className="text-xs text-text-3 hover:text-text-2">
           Quality
@@ -130,7 +130,7 @@ export function QaWorkspace({
           <span className="font-mono text-xs text-text-3">{project.key}</span>
           <Link
             href={`/p/${project.id}`}
-            className="ml-auto text-xs text-accent hover:underline"
+            className="min-h-11 w-full pt-3 text-xs font-medium text-accent hover:underline sm:ml-auto sm:min-h-0 sm:w-auto sm:pt-0"
           >
             Open board
           </Link>

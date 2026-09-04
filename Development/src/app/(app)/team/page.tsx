@@ -24,7 +24,7 @@ export default async function TeamPage() {
   } catch (err) {
     if (err instanceof AccessError) {
       return (
-        <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
+        <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 lg:px-8">
           <h1 className="text-xl font-semibold">Team</h1>
           <div className="mt-6">
             <EmptyState
@@ -85,7 +85,7 @@ export default async function TeamPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl px-4 py-8 lg:px-8">
+    <div className="mx-auto max-w-5xl px-4 py-6 sm:py-8 lg:px-8">
       <header className="mb-8">
         <h1 className="text-xl font-semibold">Team</h1>
         <p className="mt-1 text-sm text-text-2">

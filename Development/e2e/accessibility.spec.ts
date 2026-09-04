@@ -44,16 +44,17 @@ test("Home and End move both tab selection and keyboard focus", async ({ page })
   await expect(overview).toBeFocused();
 });
 
-test("tooltip description belongs to the focused microphone control", async ({ page }) => {
+test("mobile navigation controls meet the primary touch-target size", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/capture");
-  const mic = page.getByRole("button", { name: "Record a voice note" });
-  await expect(mic).toBeVisible();
-  await mic.focus();
-  await expect(mic).toBeFocused();
-  await expect(mic).toHaveAttribute("aria-describedby", /.+/);
+  const trigger = page.getByRole("button", { name: "Open navigation" });
+  const box = await trigger.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(44);
+  expect(box?.height).toBeGreaterThanOrEqual(44);
 
-  const describedBy = await mic.getAttribute("aria-describedby");
-  await expect(page.locator(`#${describedBy!}`)).toHaveRole("tooltip");
+  await trigger.click();
+  const captureLink = page.getByRole("dialog", { name: "Navigation" }).getByRole("link", { name: "Capture" });
+  expect((await captureLink.boundingBox())?.height).toBeGreaterThanOrEqual(44);
 });
 
 test("overview and context expose unique document titles", async ({ page }) => {

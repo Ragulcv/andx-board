@@ -11,18 +11,10 @@ import {
 /**
  * Capture pipeline smoke suite.
  *
- * No OPENROUTER_API_KEY and no GROQ_API_KEY are configured here, which is the
- * point: capture is supposed to degrade to the heuristic parser and to text-only
- * input rather than break, and it must say so instead of failing silently.
+ * No OPENROUTER_API_KEY is required here: capture is supposed to degrade to the
+ * heuristic parser rather than break, and it must say so instead of failing silently.
  */
 test.describe.configure({ mode: "serial" });
-
-// Chromium needs a synthetic microphone before MediaRecorder will produce audio.
-test.use({
-  launchOptions: {
-    args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-  },
-});
 
 const BUG_NOTE = `the KYC upload is failing on iOS for AndX Pay, users see a blank screen (${RUN_TAG})`;
 const DISCARD_NOTE = `rename the settlement CSV header before the next partner drop (${RUN_TAG})`;
@@ -41,7 +33,7 @@ let projectId: string;
 let ticketKey: string;
 
 test.beforeAll(async ({ browser }) => {
-  const context = await browser.newContext({ permissions: ["microphone"] });
+  const context = await browser.newContext();
   page = await context.newPage();
   logs = collectConsole(page);
   await login(page);
@@ -151,29 +143,6 @@ test("discarding a draft files nothing", async () => {
 
   await page.goto(`/p/${projectId}`);
   await expect(page.getByText(DISCARD_NOTE, { exact: true })).toHaveCount(0);
-});
-
-// ---------------------------------------------------------------------------
-// 12. The mic degrades honestly
-// ---------------------------------------------------------------------------
-
-test("the mic says transcription is not configured instead of failing silently", async () => {
-  await page.goto("/capture");
-  const mic = page.getByRole("button", { name: "Record a voice note" });
-  await expect(mic).toBeVisible();
-
-  // Record a short clip. GROQ_API_KEY is unset, so the upload must come back
-  // with an explanation the user can act on.
-  await mic.click();
-  await expect(page.getByRole("button", { name: "Stop recording" })).toBeVisible();
-  await page.waitForTimeout(1200);
-  await page.getByRole("button", { name: "Stop recording" }).click();
-
-  await expect(
-    page.getByText("Voice transcription is not configured", { exact: false }).first(),
-  ).toBeVisible();
-  // And the mic stops pretending it will work for the rest of the session.
-  await expect(page.getByRole("button", { name: "Record a voice note" })).toBeDisabled();
 });
 
 // ---------------------------------------------------------------------------
