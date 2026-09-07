@@ -71,11 +71,11 @@ the token itself must remain outside Git.
 
 ## Available operations
 
-The server currently exposes 52 tools:
+The server currently exposes 51 tools:
 
 - Identity and reads: current user, project tree/board, ticket search/detail,
   delivery pulse, my work, activity, organisation map, sprints/retrospectives,
-  QA workspace/run detail, context compliance/history/diff, capture history,
+  QA workspace/run detail, context compliance/history/diff,
   and notifications.
 - Projects and people: create/update/archive/restore/delete projects, set or
   remove project members, create/revoke invitations.

@@ -4,14 +4,13 @@
  * Natural-language capture.
  *
  * One rule shapes this whole file: a draft is never filed blind. Every path
- * writes an `IngestMessage` first, hands the parsed draft back to the caller,
- * and only creates a ticket once the person has confirmed it. That is also why
+ * keeps a temporary `IngestMessage` while the person reviews it, then deletes
+ * that record once it is filed or discarded. That is also why
  * a hint the parser could not resolve becomes `null` rather than a best guess —
  * an unset project the user fixes in one click beats a wrong project nobody
  * notices for a week.
  */
 
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import {
@@ -100,15 +99,6 @@ export type MeetingExtraction = {
   actions: MeetingAction[];
   /** False when no LLM key is configured, so the UI can explain the empty list. */
   llmConfigured: boolean;
-};
-
-export type CaptureHistoryItem = {
-  id: string;
-  source: IngestSource;
-  status: IngestStatus;
-  preview: string;
-  createdAt: Date;
-  ticket: { id: string; key: string } | null;
 };
 
 // ---------------------------------------------------------------------------
@@ -249,6 +239,7 @@ function parseContext(projects: CaptureProject[]) {
 export async function getCaptureOptions() {
   return guard(async () => {
     const viewer = await requireViewer();
+    await deleteAbandonedCaptures(viewer);
     return loadCaptureProjects(viewer);
   });
 }
@@ -270,26 +261,37 @@ const draftShape = z.object({
 });
 
 const submitSchema = z.object({
-  text: z.string().trim().min(1, "Type or say something first").max(10_000),
-  // MOM has its own entry point; a plain capture is web or an inbound message.
-  source: z.enum(["WEB", "WHATSAPP"]).default("WEB"),
+  text: z.string().trim().min(1, "Type something first").max(10_000),
 });
+
+/** Remove abandoned drafts without turning them into a user-visible history. */
+async function deleteAbandonedCaptures(viewer: Viewer) {
+  await db.ingestMessage.deleteMany({
+    where: {
+      orgId: viewer.orgId,
+      authorId: viewer.id,
+      status: { not: IngestStatus.CONFIRMING },
+      updatedAt: { lt: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+    },
+  });
+}
 
 export async function submitCapture(input: z.input<typeof submitSchema>) {
   return guard<CaptureSubmission>(async () => {
     const parsed = submitSchema.parse(input);
     const viewer = await requireViewer();
+    await deleteAbandonedCaptures(viewer);
     if (hasLlm()) {
       await consumeUsageQuota(`ai:${viewer.orgId}:${viewer.id}`, AI_HOURLY);
     }
 
-    // The raw message is recorded before parsing so a crashed or slow LLM call
-    // still leaves a trace the user can see in their history.
+    // This row is a short-lived confirmation lock, not history. It is removed
+    // when the draft is filed or discarded, and abandoned rows expire.
     const message = await db.ingestMessage.create({
       data: {
         orgId: viewer.orgId,
         authorId: viewer.id,
-        source: parsed.source,
+        source: IngestSource.WEB,
         status: IngestStatus.PENDING,
         rawText: parsed.text,
       },
@@ -301,14 +303,8 @@ export async function submitCapture(input: z.input<typeof submitSchema>) {
     let draft: CaptureDraft;
     try {
       draft = await parseTicketDraft(parsed.text, parseContext(projects));
-    } catch (err) {
-      await db.ingestMessage.update({
-        where: { id: message.id },
-        data: {
-          status: IngestStatus.FAILED,
-          error: err instanceof Error ? err.message.slice(0, 500) : "Parse failed",
-        },
-      });
+    } catch {
+      await db.ingestMessage.delete({ where: { id: message.id } });
       throw new AccessError("Could not read that. Try rephrasing it.");
     }
 
@@ -317,7 +313,6 @@ export async function submitCapture(input: z.input<typeof submitSchema>) {
       data: {
         status: IngestStatus.PARSED,
         parsed: draft as unknown as Prisma.InputJsonValue,
-        error: null,
       },
     });
 
@@ -346,7 +341,7 @@ function suggestFor(draft: CaptureDraft, projects: CaptureProject[]): CaptureSug
 async function ownMessage(messageId: string, viewer: Viewer) {
   const message = await db.ingestMessage.findFirst({
     where: { id: messageId, orgId: viewer.orgId, authorId: viewer.id },
-    select: { id: true, status: true, parsed: true, ticketId: true, updatedAt: true },
+    select: { id: true, status: true, parsed: true, updatedAt: true },
   });
   if (!message) throw new AccessError("Capture not found");
   return message;
@@ -361,24 +356,21 @@ async function claimMessage(messageId: string, viewer: Viewer) {
       authorId: viewer.id,
       status: IngestStatus.PARSED,
     },
-    data: { status: IngestStatus.CONFIRMING, error: null },
+    data: { status: IngestStatus.CONFIRMING },
   });
   if (claimed.count === 1) return;
 
   const current = await ownMessage(messageId, viewer);
-  if (current.status === IngestStatus.CONFIRMED) {
-    throw new AccessError("That capture has already been filed");
-  }
   if (current.status === IngestStatus.CONFIRMING) {
     throw new AccessError("That capture is already being filed");
   }
   throw new AccessError("Only a parsed capture can be filed");
 }
 
-async function releaseMessage(messageId: string, error: string) {
+async function releaseMessage(messageId: string) {
   await db.ingestMessage.updateMany({
-    where: { id: messageId, status: IngestStatus.CONFIRMING, ticketId: null },
-    data: { status: IngestStatus.PARSED, error: error.slice(0, 500) },
+    where: { id: messageId, status: IngestStatus.CONFIRMING },
+    data: { status: IngestStatus.PARSED },
   });
 }
 
@@ -445,20 +437,11 @@ export async function confirmCapture(input: z.input<typeof confirmSchema>) {
     });
 
     if (!created.ok) {
-      await releaseMessage(message.id, created.error);
+      await releaseMessage(message.id);
       throw new AccessError(created.error);
     }
 
-    await db.ingestMessage.update({
-      where: { id: message.id },
-      data: {
-        status: IngestStatus.CONFIRMED,
-        ticketId: created.data.id,
-        error: null,
-      },
-    });
-
-    revalidatePath("/capture");
+    await db.ingestMessage.delete({ where: { id: message.id } });
     return created.data;
   });
 }
@@ -469,15 +452,11 @@ export async function rejectCapture(messageId: string) {
     const viewer = await requireViewer();
     const message = await ownMessage(id, viewer);
 
-    if (message.status === IngestStatus.CONFIRMED || message.status === IngestStatus.CONFIRMING) {
+    if (message.status === IngestStatus.CONFIRMING) {
       throw new AccessError("That capture has already been filed");
     }
 
-    await db.ingestMessage.update({
-      where: { id: message.id },
-      data: { status: IngestStatus.REJECTED },
-    });
-    revalidatePath("/capture");
+    await db.ingestMessage.delete({ where: { id: message.id } });
   });
 }
 
@@ -502,6 +481,7 @@ export async function submitMeetingNotes(input: z.input<typeof notesSchema>) {
   return guard<MeetingExtraction>(async () => {
     const parsed = notesSchema.parse(input);
     const viewer = await requireViewer();
+    await deleteAbandonedCaptures(viewer);
     if (hasLlm()) {
       await consumeUsageQuota(`ai:${viewer.orgId}:${viewer.id}`, AI_HOURLY);
     }
@@ -528,14 +508,8 @@ export async function submitMeetingNotes(input: z.input<typeof notesSchema>) {
     let actions: MeetingAction[];
     try {
       actions = await extractActions(parsed.notes, parseContext(scoped));
-    } catch (err) {
-      await db.ingestMessage.update({
-        where: { id: message.id },
-        data: {
-          status: IngestStatus.FAILED,
-          error: err instanceof Error ? err.message.slice(0, 500) : "Extraction failed",
-        },
-      });
+    } catch {
+      await db.ingestMessage.delete({ where: { id: message.id } });
       throw new AccessError("Could not read those notes. Try a smaller section.");
     }
 
@@ -544,9 +518,12 @@ export async function submitMeetingNotes(input: z.input<typeof notesSchema>) {
       data: {
         status: IngestStatus.PARSED,
         parsed: { actions } as unknown as Prisma.InputJsonValue,
-        error: null,
       },
     });
+
+    if (actions.length === 0) {
+      await db.ingestMessage.delete({ where: { id: message.id } });
+    }
 
     return { messageId: message.id, actions, llmConfigured: hasLlm() };
   });
@@ -638,54 +615,11 @@ export async function confirmMeetingActions(input: z.input<typeof confirmActions
     }
 
     if (created.length > 0) {
-      await db.ingestMessage.update({
-        where: { id: message.id },
-        data: {
-          status: IngestStatus.CONFIRMED,
-          // The row holds one ticket link; the first is the entry point into the batch.
-          ticketId: created[0].id,
-        },
-      });
+      await db.ingestMessage.delete({ where: { id: message.id } });
     } else {
-      await releaseMessage(message.id, "No meeting actions could be filed");
+      await releaseMessage(message.id);
     }
 
-    revalidatePath("/capture");
     return { created, failed };
-  });
-}
-
-// ---------------------------------------------------------------------------
-// History
-// ---------------------------------------------------------------------------
-
-export async function getCaptureHistory(limit = 10) {
-  return guard<CaptureHistoryItem[]>(async () => {
-    const take = z.number().int().min(1).max(50).parse(limit);
-    const viewer = await requireViewer();
-
-    const rows = await db.ingestMessage.findMany({
-      where: { orgId: viewer.orgId, authorId: viewer.id },
-      orderBy: { createdAt: "desc" },
-      take,
-      select: {
-        id: true,
-        source: true,
-        status: true,
-        rawText: true,
-        transcript: true,
-        createdAt: true,
-        ticket: { select: { id: true, key: true } },
-      },
-    });
-
-    return rows.map((row) => ({
-      id: row.id,
-      source: row.source,
-      status: row.status,
-      preview: (row.rawText ?? row.transcript ?? "").slice(0, 160),
-      createdAt: row.createdAt,
-      ticket: row.ticket,
-    }));
   });
 }

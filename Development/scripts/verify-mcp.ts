@@ -41,7 +41,7 @@ try {
   await client.connect(transport);
 
   const tools = await client.listTools();
-  if (tools.tools.length < 52) throw new Error(`Expected at least 52 tools, found ${tools.tools.length}`);
+  if (tools.tools.length < 51) throw new Error(`Expected at least 51 tools, found ${tools.tools.length}`);
 
   const identity = await call("who_am_i");
   if (identity.orgRole !== "OWNER" && identity.orgRole !== "ADMIN") {

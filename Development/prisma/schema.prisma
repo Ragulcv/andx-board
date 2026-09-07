@@ -65,8 +65,6 @@ model User {
   avatarUrl    String?
   /// Set when the interactive onboarding tour is finished.
   onboardedAt  DateTime?
-  /// WhatsApp number in E.164, used to match inbound messages to a user.
-  phone        String?   @unique
   /// Bumped every time the password changes. Sessions are JWTs, so there is no
   /// server-side session row to delete — the token carries the version it was
   /// minted with and is refused once this moves past it. Without it a stolen or
@@ -320,7 +318,6 @@ model Ticket {
   activities     Activity[]
   /// Test results that filed this ticket as a bug.
   testResults    TestResult[]
-  ingestMessages IngestMessage[]
 
   @@unique([projectId, key])
   @@index([projectId, columnId, order])
@@ -478,7 +475,6 @@ model TestResult {
 
 enum IngestSource {
   WEB
-  WHATSAPP
   MOM
 }
 
@@ -486,9 +482,6 @@ enum IngestStatus {
   PENDING
   PARSED
   CONFIRMING
-  CONFIRMED
-  REJECTED
-  FAILED
 }
 
 model IngestMessage {
@@ -497,25 +490,18 @@ model IngestMessage {
   authorId   String?
   source     IngestSource @default(WEB)
   status     IngestStatus @default(PENDING)
-  /// Raw typed text, or the transcript of an audio note.
+  /// Raw text kept only while its extracted draft is being reviewed.
   rawText    String?
-  audioUrl   String?
-  transcript String?
   /// Structured draft the LLM extracted, shown to the user for confirmation.
   parsed     Json?
-  error      String?
-  /// Set once confirmed and a ticket exists.
-  ticketId   String?
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
   org    Org     @relation(fields: [orgId], references: [id], onDelete: Cascade)
   author User?   @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
   @@index([orgId, status])
   @@index([authorId])
-  @@index([authorId, createdAt(sort: Desc)])
 }
 
 // ---------------------------------------------------------------------------

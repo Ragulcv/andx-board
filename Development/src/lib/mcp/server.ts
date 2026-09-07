@@ -52,7 +52,6 @@ import {
 import {
   confirmCapture,
   confirmMeetingActions,
-  getCaptureHistory,
   rejectCapture,
   submitCapture,
   submitMeetingNotes,
@@ -302,13 +301,6 @@ export function createAndxMcpServer(viewer: Viewer) {
     annotations: READ,
   }, async ({ submissionId }) => actionResult(await getContextDiff(submissionId)));
 
-  server.registerTool("list_capture_history", {
-    title: "List capture history",
-    description: "Read the authenticated user's recent quick-capture and meeting-note history.",
-    inputSchema: { limit: z.number().int().min(1).max(50).default(20) },
-    annotations: READ,
-  }, async ({ limit }) => actionResult(await getCaptureHistory(limit)));
-
   server.registerTool("list_notifications", {
     title: "List notifications",
     description: "Read the authenticated user's notifications.",
@@ -459,7 +451,7 @@ export function createAndxMcpServer(viewer: Viewer) {
 
   server.registerTool("submit_capture", {
     title: "Parse quick capture", description: "Parse natural-language work into a reviewable ticket draft; call confirm_capture to file it.",
-    inputSchema: { text: z.string().min(1).max(10_000), source: z.enum(["WEB", "WHATSAPP"]).default("WEB") }, annotations: WRITE,
+    inputSchema: { text: z.string().min(1).max(10_000) }, annotations: WRITE,
   }, async (input) => actionResult(await submitCapture(input)));
 
   server.registerTool("confirm_capture", {

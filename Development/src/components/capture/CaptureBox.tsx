@@ -38,7 +38,7 @@ export function CaptureBox({
     if (!value || submitting) return;
 
     setSubmitting(true);
-    const result = await submitCapture({ text: value, source: "WEB" });
+    const result = await submitCapture({ text: value });
     setSubmitting(false);
 
     if (!result.ok) {

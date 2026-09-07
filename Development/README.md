@@ -7,6 +7,8 @@ See `BUILD-SPEC.md` for the design contract and what is intentionally not built.
 
 Terminal access through the hosted MCP server is documented in
 [`docs/ANDX-MCP.md`](docs/ANDX-MCP.md).
+The production setup and go-live checklist is in
+[`docs/PRODUCTION-LAUNCH.md`](docs/PRODUCTION-LAUNCH.md).
 
 ## Running it locally
 
@@ -78,8 +80,8 @@ after deployment; new invite tokens are stored only as SHA-256 digests.
   the build-quality score; priority is how soon it gets fixed.
 - **Test cases are their own entity**, because they are run repeatedly across
   builds while a ticket is done once.
-- **One capture pipeline, many sources.** `IngestMessage.source` is `WEB`,
-  `WHATSAPP` or `MOM`; adding a source is an adapter, not a feature.
+- **One temporary capture pipeline, two inputs.** `IngestMessage.source` is
+  `WEB` or `MOM`; rows exist only while a draft is being reviewed.
 - **Pull requests ship as a URL and upgrade in place** — the live GitHub fields
   stay null until a GitHub App backfills them by webhook. No migration needed.
 

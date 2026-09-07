@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from "@playwright/test";
 import { actionIds, callAction, signIn } from "./helpers";
+import { db } from "../src/lib/db";
 
 /**
  * Authorization proof suite.
@@ -285,15 +286,24 @@ test.describe("a MEMBER cannot mutate a project they are not on", () => {
   });
 
   test("confirmMeetingActions cannot smuggle in a foreign projectId", async () => {
-    const notes = await callAction(ritik, "/capture", action("capture.submitMeetingNotes"), [
-      { notes: "Ritik to ship the thing by Friday." },
-    ]);
-    const messageId = notes.body.match(/messageId\\?":\\?"(c[a-z0-9]{20,})/)?.[1];
-    expect(messageId, "capture message was recorded").toBeTruthy();
+    const user = await db.user.findUniqueOrThrow({
+      where: { email: RITIK },
+      select: { id: true, memberships: { take: 1, select: { orgId: true } } },
+    });
+    const message = await db.ingestMessage.create({
+      data: {
+        orgId: user.memberships[0].orgId,
+        authorId: user.id,
+        source: "MOM",
+        status: "PARSED",
+        rawText: "authz probe mom",
+        parsed: { actions: [] },
+      },
+    });
 
     const res = await callAction(ritik, "/capture", action("capture.confirmMeetingActions"), [
       {
-        messageId,
+        messageId: message.id,
         actions: [{ title: "authz probe mom", projectId: f.pred }],
       },
     ]);
@@ -301,6 +311,7 @@ test.describe("a MEMBER cannot mutate a project they are not on", () => {
 
     const board = await (await owner.get(`/p/${f.pred}`)).text();
     expect(board).not.toContain("authz probe mom");
+    await db.ingestMessage.delete({ where: { id: message.id } });
   });
 
   test("sprint actions cannot plan or operate a foreign project's sprint", async () => {

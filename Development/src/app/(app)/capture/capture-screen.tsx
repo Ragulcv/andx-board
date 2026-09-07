@@ -6,7 +6,6 @@
  * human confirming before anything is filed.
  */
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import {
@@ -22,32 +21,12 @@ import {
 } from "@/components/ui";
 import { CaptureBox } from "@/components/capture/CaptureBox";
 import { cn } from "@/lib/cn";
-import type { IngestStatus } from "@/generated/prisma";
 import {
   confirmMeetingActions,
   submitMeetingNotes,
   suggestMeetingAssignments,
-  type CaptureHistoryItem,
   type CaptureProject,
 } from "@/lib/actions/capture";
-
-const STATUS_VARIANT: Record<IngestStatus, "neutral" | "info" | "success" | "warning" | "danger"> = {
-  PENDING: "neutral",
-  PARSED: "info",
-  CONFIRMING: "info",
-  CONFIRMED: "success",
-  REJECTED: "neutral",
-  FAILED: "danger",
-};
-
-const STATUS_LABEL: Record<IngestStatus, string> = {
-  PENDING: "Pending",
-  PARSED: "Draft",
-  CONFIRMING: "Filing…",
-  CONFIRMED: "Filed",
-  REJECTED: "Discarded",
-  FAILED: "Failed",
-};
 
 type ActionRow = {
   rowId: string;
@@ -62,10 +41,9 @@ type ActionRow = {
 
 export interface CaptureScreenProps {
   projects: CaptureProject[];
-  history: CaptureHistoryItem[];
 }
 
-export function CaptureScreen({ projects, history }: CaptureScreenProps) {
+export function CaptureScreen({ projects }: CaptureScreenProps) {
   const router = useRouter();
   const [tab, setTab] = useState("one");
   const idPrefix = useId();
@@ -99,7 +77,6 @@ export function CaptureScreen({ projects, history }: CaptureScreenProps) {
         <MeetingNotes projects={projects} onFiled={() => router.refresh()} />
       </TabPanel>
 
-      <History items={history} />
     </div>
   );
 }
@@ -359,46 +336,6 @@ function MeetingNotes({
         </div>
       ) : null}
     </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// History
-// ---------------------------------------------------------------------------
-
-function History({ items }: { items: CaptureHistoryItem[] }) {
-  if (items.length === 0) return null;
-
-  return (
-    <section className="mt-10">
-      <h2 className="mb-3 text-xs font-medium tracking-wide text-text-3 uppercase">Recent</h2>
-      <ul className="divide-y divide-border rounded-xl border border-border bg-surface">
-        {items.map((item) => (
-          <li key={item.id} className="flex items-start gap-3 px-4 py-3">
-            <Badge variant={STATUS_VARIANT[item.status]} className="mt-0.5 shrink-0">
-              {STATUS_LABEL[item.status]}
-            </Badge>
-
-            <p className="min-w-0 flex-1 truncate text-sm text-text-2" title={item.preview}>
-              {item.preview || "(no text)"}
-            </p>
-
-            {item.ticket ? (
-              <Link
-                href={`/t/${item.ticket.id}`}
-                className="shrink-0 font-mono text-xs text-accent hover:underline"
-              >
-                {item.ticket.key}
-              </Link>
-            ) : (
-              <span className="shrink-0 text-xs text-text-3">
-                {item.source === "MOM" ? "Meeting" : item.source === "WHATSAPP" ? "WhatsApp" : "Web"}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 

@@ -109,35 +109,39 @@ test("one capture can create only one ticket under concurrent confirmation", asy
   ]);
 
   expect(await db.ticket.count({ where: { projectId, title } })).toBe(1);
-  const message = await db.ingestMessage.findUniqueOrThrow({
-    where: { id: messageId },
-    select: { status: true, ticketId: true },
-  });
-  expect(message.status).toBe("CONFIRMED");
-  expect(message.ticketId).toBeTruthy();
+  // The confirmation row is a short-lived replay lock, not history.
+  expect(await db.ingestMessage.findUnique({ where: { id: messageId } })).toBeNull();
 
-  await db.ingestMessage.delete({ where: { id: messageId } });
   await db.ticket.deleteMany({ where: { projectId, title } });
 });
 
 test("meeting confirmation is replay-safe", async () => {
   const title = `${TAG} meeting action`;
-  const submitted = await callAction(owner, "/capture", action("capture.submitMeetingNotes"), [
-    { notes: `${title} needs to be done.` },
-  ]);
-  const messageId = cuidFrom(submitted.body, "messageId");
+  const user = await db.user.findUniqueOrThrow({
+    where: { email: OWNER },
+    select: { id: true, memberships: { take: 1, select: { orgId: true } } },
+  });
+  const message = await db.ingestMessage.create({
+    data: {
+      orgId: user.memberships[0].orgId,
+      authorId: user.id,
+      source: "MOM",
+      status: "PARSED",
+      rawText: `${title} needs to be done.`,
+      parsed: { actions: [{ title }] },
+    },
+  });
   const payload = {
-    messageId,
+    messageId: message.id,
     actions: [{ title, projectId, type: "TASK", priority: "MEDIUM" }],
   };
 
   await callAction(owner, "/capture", action("capture.confirmMeetingActions"), [payload]);
   const replay = await callAction(owner, "/capture", action("capture.confirmMeetingActions"), [payload]);
 
-  expect(replay.body).toContain("already been filed");
+  expect(replay.body).toContain("Capture not found");
   expect(await db.ticket.count({ where: { projectId, title } })).toBe(1);
 
-  await db.ingestMessage.delete({ where: { id: messageId } });
   await db.ticket.deleteMany({ where: { projectId, title } });
 });
 

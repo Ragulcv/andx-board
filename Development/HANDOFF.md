@@ -1,6 +1,6 @@
 # AndX Board — durable handoff
 
-Last updated: 2026-09-04 (Asia/Kolkata)
+Last updated: 2026-09-07 (Asia/Kolkata)
 
 ## Resume here
 
@@ -42,6 +42,18 @@ concurrency, and UI/accessibility.
   wide QA tables keep their own internal scrolling.
 - `e2e/mobile.spec.ts` covers every primary signed-in route at 390×844, a real
   project board, the navigation drawer, and quick capture.
+
+### Launch cleanup (2026-09-07)
+
+- The Capture page no longer loads or renders a Recent/history section.
+- Completed and discarded capture records are deleted immediately; failed and
+  empty parses retain nothing, and abandoned review drafts expire after 24 hours.
+- Migration `20260907090000_ephemeral_capture_records` clears all legacy
+  `IngestMessage` rows and removes the retired voice/history fields, ticket link,
+  unused phone identity field, and WhatsApp ingest source.
+- MCP remains the supported terminal integration. The obsolete
+  `list_capture_history` tool was removed; the other 51 tools remain available,
+  including full ticket/project/sprint/QA/context/team operations.
 
 ### Delivery and sprint management
 
@@ -109,8 +121,8 @@ concurrency, and UI/accessibility.
   passwords, and reset no longer deletes shared cross-tenant User rows.
 - Required production database/auth/app URL validation was added.
 - Security headers and `poweredByHeader: false` were added.
-- AI/transcription calls have timeouts and graceful failures.
-- Paid AI/transcription operations use durable per-user and per-org database
+- AI calls have timeouts and graceful failures.
+- Paid AI operations use durable per-user and per-org database
   quotas (`UsageWindow`).
 
 ### UI and accessibility
@@ -151,7 +163,7 @@ concurrency, and UI/accessibility.
   Plaintext tokens are shown once; only SHA-256 digests are stored.
 - Bearer-token requests resolve to the issuing user and organisation, then run
   through the application's existing authorization and activity-log paths.
-- The server exposes 52 tools covering identity, projects and the organisation
+- The server exposes 51 tools covering identity, projects and the organisation
   tree, tickets, comments, pull requests, sprints and retrospectives, QA cases
   and runs, context, capture, meeting notes, people/invites, notifications, and
   lifecycle operations.
@@ -161,6 +173,8 @@ concurrency, and UI/accessibility.
 - Team setup instructions for Codex and Claude Code are in
   `docs/ANDX-MCP.md`. The protocol verifier is `scripts/verify-mcp.ts` and can
   exercise read-only, temporary-ticket, or full isolated CRUD modes.
+- Current Vercel/Neon environment setup, Resend configuration, the cleanup
+  boundary, and the go-live checklist are in `docs/PRODUCTION-LAUNCH.md`.
 - Password changes revoke all outstanding MCP tokens for that user.
 
 ### Invitation link correction
@@ -190,7 +204,7 @@ Notification, and IngestMessage indexes.
 
 ## Verification already completed
 
-- Full Playwright suite: **121 passed, 1 data-dependent skip (122 total)**.
+- Full Playwright suite: **120 passed, 1 data-dependent skip (121 total)**.
 - The skip is an authorization notification test that requires a suitable seeded
   notification row; it is not a failure.
 - `npm run build`: passed.
@@ -199,7 +213,7 @@ Notification, and IngestMessage indexes.
 - `npx prisma validate`: passed.
 - `npx prisma migrate status`: 7 migrations, local and production schemas up to date.
 - `git diff --check`: passed.
-- Official MCP client integration test on an isolated Neon branch: **52 tools**
+- Official MCP client integration test on an isolated Neon branch: **51 tools**
   discovered; project/ticket CRUD, sprint/retro, QA, capture, context, and
   cleanup passed.
 - Failed-test debris was cleaned: one interrupted planned sprint was removed and
@@ -282,7 +296,7 @@ Production smoke verification completed after the release:
   request headers show the `bom1::sin1` route rather than the former
   `bom1::iad1` cross-region route.
 - Authenticated `/organization` browser coverage passes in production.
-- The deployed MCP endpoint discovers all 52 tools and passed temporary-ticket
+- The deployed MCP endpoint discovers all 51 tools and passed temporary-ticket
   create/comment/update/delete verification. Its temporary token and ticket were
   both removed and a direct production residue audit returned zero rows.
 - Missing MCP credentials return `401 application/json` without a redirect.
@@ -331,7 +345,7 @@ QA acceptance result: ...
 6. Public, authenticated, write, security-header, and cross-role smoke checks passed.
 7. There were no pending invitations to reissue at migration time.
 8. The owner identity was updated and prior owner sessions were revoked.
-9. The MCP migration, endpoint, 52-tool server, per-user token UI, client setup
+9. The MCP migration, endpoint, 51-tool server, per-user token UI, client setup
    guide, and protocol verification were completed and deployed.
 10. The Isha ADMIN QA account and private end-to-end manual test handoff were
     created; email/username production login was verified without completing her
@@ -343,7 +357,7 @@ and complete manual QA acceptance.
 
 ## Known remaining risks/backlog
 
-These are not failures in the 121 passing test paths, but should not be forgotten:
+These are not failures in the 120 passing test paths, but should not be forgotten:
 
 - `npm audit --omit=dev` reports three high advisories through Prisma CLI's
   `@prisma/config -> deepmerge-ts 7.1.5`. Prisma 7.9.1 was the latest version when

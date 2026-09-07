@@ -197,31 +197,6 @@ test("meeting notes explain the empty result rather than showing a blank list", 
   }
 });
 
-// ---------------------------------------------------------------------------
-// 15. History
-// ---------------------------------------------------------------------------
-
-test("recent captures list every submission with its status", async () => {
-  await page.goto("/capture");
-  const recent = page.getByRole("heading", { name: "Recent" }).locator("..");
-  await expect(recent).toBeVisible();
-
-  const filed = recent.locator("li").filter({ hasText: BUG_NOTE });
-  await expect(filed).toBeVisible();
-  await expect(filed).toContainText("Filed");
-  await expect(filed.getByRole("link", { name: ticketKey })).toBeVisible();
-
-  const discarded = recent.locator("li").filter({ hasText: DISCARD_NOTE });
-  await expect(discarded).toBeVisible();
-  await expect(discarded).toContainText("Discarded");
-  await expect(discarded.getByRole("link")).toHaveCount(0);
-
-  // The pasted meeting notes are in the same pipeline, tagged as a meeting.
-  const meeting = recent.locator("li").filter({ hasText: MEETING_HEADING });
-  await expect(meeting).toBeVisible();
-});
-
-// ---------------------------------------------------------------------------
 // 16. Console hygiene
 // ---------------------------------------------------------------------------
 
