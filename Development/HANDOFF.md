@@ -186,7 +186,7 @@ concurrency, and UI/accessibility.
 
 ## Database migrations
 
-Eight migrations are applied and Prisma reports both local and production
+Eleven migrations are applied and Prisma reports production
 databases current:
 
 1. `20260818024955_init`
@@ -197,6 +197,9 @@ databases current:
 6. `20260819180000_project_archive_provenance`
 7. `20260821143000_add_mcp_api_tokens`
 8. `20260825170000_expand_qa_workflow_columns`
+9. `20260907090000_ephemeral_capture_records`
+10. `20260907091000_align_capture_updated_at`
+11. `20260907092000_minimize_capture_lock`
 
 Do not edit already-applied migration contents. Add a new migration for future
 schema changes. The schema includes matching declarations for the new TestRun,
@@ -211,7 +214,8 @@ Notification, and IngestMessage indexes.
 - `npm run lint`: passed.
 - `npx tsc --noEmit`: passed.
 - `npx prisma validate`: passed.
-- `npx prisma migrate status`: 7 migrations, local and production schemas up to date.
+- `npx prisma migrate status`: 11 migrations, production schema up to date.
+- `npx prisma migrate diff`: no production schema drift.
 - `git diff --check`: passed.
 - Official MCP client integration test on an isolated Neon branch: **51 tools**
   discovered; project/ticket CRUD, sprint/retro, QA, capture, context, and
@@ -264,9 +268,13 @@ git diff --check
   and expires on 2026-08-29.
 - A pre-QA-feedback recovery branch named `pre-qa-feedback-release-2026-08-25`
   was created before the workflow data migration and expires on 2026-09-02.
-- All eight migrations are applied in production and Prisma reports the schema current.
-- The production database retains the original sample data: one organisation,
-  eight users, eight projects, 23 tickets, two sprints, and one QA run.
+- A launch-cleanup recovery branch named
+  `pre-launch-capture-cleanup-2026-09-07` was created before deleting the old
+  Capture rows and expires on 2026-09-21.
+- All 11 migrations are applied in production and Prisma reports the schema current.
+- Production Capture history is empty (`IngestMessage` count: 0). The cleanup
+  intentionally left users, projects, tickets, activity, sprints, QA records,
+  invitations, and MCP tokens untouched.
 - The original owner account was updated to `Ragul <cvragul777@gmail.com>`;
   existing owner sessions were revoked. Additional owners can already be added
   from Team by inviting them with the Owner organisation role.
@@ -281,6 +289,11 @@ git diff --check
 
 Production smoke verification completed after the release:
 
+- The 2026-09-07 launch-cleanup release is Ready on the public alias.
+- An authenticated 390×844 production check confirmed Capture has no Recent
+  section, no microphone/voice control, and no page-level horizontal overflow.
+- A fresh personal MCP token authenticated successfully, exposed exactly 51
+  tools, and passed `who_am_i`; the temporary token was revoked immediately.
 - The 2026-08-25 QA-feedback release is Ready on the public alias; authenticated
   production checks confirmed all six workflow columns, the unclipped bottom
   project action menu, and the exact QA score explanation.

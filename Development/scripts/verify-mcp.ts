@@ -160,7 +160,6 @@ try {
 
   const capture = await call("submit_capture", {
     text: `Create an MCP capture verification task for ${suffix}`,
-    source: "WEB",
   });
   const messageId = capture.messageId;
   if (typeof messageId !== "string") throw new Error("submit_capture: missing messageId");
