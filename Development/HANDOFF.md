@@ -1,6 +1,6 @@
 # AndX Board — durable handoff
 
-Last updated: 2026-09-07 (Asia/Kolkata)
+Last updated: 2026-09-09 (Asia/Kolkata)
 
 ## Resume here
 
@@ -289,6 +289,13 @@ git diff --check
 
 Production smoke verification completed after the release:
 
+- On 2026-09-09 the production MCP passed the full isolated verifier: all 51
+  tools were discovered, and project/ticket CRUD, board movement/search,
+  comments, sprint completion/retro, QA case/run/result, context submission,
+  text capture, notifications, identity, and cleanup all succeeded.
+- The verifier's temporary project, tickets, sprint, test case/run, context,
+  capture, and token rows were removed. A direct production residue audit
+  returned zero for every test prefix and `IngestMessage` remained at zero.
 - The 2026-09-07 launch-cleanup release is Ready on the public alias.
 - An authenticated 390×844 production check confirmed Capture has no Recent
   section, no microphone/voice control, and no page-level horizontal overflow.
@@ -342,7 +349,6 @@ Suggested compact follow-up:
 ```text
 Resend configured in Vercel: yes/no
 OpenRouter configured in Vercel: yes/no; model: ...
-Groq configured in Vercel: yes/no
 Team and access: ...
 Keep or clean seeded sample work: ...
 QA acceptance result: ...
