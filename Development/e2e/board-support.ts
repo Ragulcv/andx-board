@@ -17,6 +17,7 @@ export const PROJECT = { name: "AndX Pay", key: "AXP" };
 export const COLUMNS = [
   "To do",
   "In progress",
+  "In Dev",
   "Ready for QA",
   "In QA",
   "Ready for UAT",

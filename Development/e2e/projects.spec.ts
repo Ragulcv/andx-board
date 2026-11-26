@@ -190,6 +190,7 @@ test("creates a top-level project with default columns", async () => {
   for (const column of [
     "To do",
     "In progress",
+    "In Dev",
     "Ready for QA",
     "In QA",
     "Ready for UAT",
