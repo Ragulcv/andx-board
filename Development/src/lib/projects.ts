@@ -94,8 +94,9 @@ export async function deriveProjectKey(orgId: string, name: string) {
 export const DEFAULT_COLUMNS = [
   { name: "To do", category: "TODO" as const, order: 0 },
   { name: "In progress", category: "IN_PROGRESS" as const, order: 1 },
-  { name: "Ready for QA", category: "IN_REVIEW" as const, order: 2 },
-  { name: "In QA", category: "IN_REVIEW" as const, order: 3 },
-  { name: "Ready for UAT", category: "IN_REVIEW" as const, order: 4 },
-  { name: "Done", category: "DONE" as const, order: 5 },
+  { name: "In Dev", category: "IN_PROGRESS" as const, order: 2 },
+  { name: "Ready for QA", category: "IN_REVIEW" as const, order: 3 },
+  { name: "In QA", category: "IN_REVIEW" as const, order: 4 },
+  { name: "Ready for UAT", category: "IN_REVIEW" as const, order: 5 },
+  { name: "Done", category: "DONE" as const, order: 6 },
 ];
